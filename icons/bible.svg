@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="bibleCover" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b5bdb"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1b2a4a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="20" y="20" width="76" height="86" rx="8" fill="url(#bibleCover)"/>
+    <path d="M28 28 L28 98" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.5"/>
+    <path d="M96 28 L96 98" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.5"/>
+    <path d="M58 40 L58 72 M44 56 L72 56" fill="none" stroke="#ffd93d" stroke-width="8"/>
+    <path d="M20 96 L96 96" fill="none" stroke="#1b2a4a" stroke-width="5"/>
+  </g>
+  <path d="M88 30 L88 78 L80 72 L72 78 L72 30 Z" fill="#ff5a5f" stroke="#1b2a4a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M88 30 L88 78 L80 72 L72 78 L72 30 Z" fill="none" stroke="#ff5a5f" stroke-width="2"/>
+  <circle cx="80" cy="50" r="3" fill="#ffffff" opacity="0.8"/>
+</svg>

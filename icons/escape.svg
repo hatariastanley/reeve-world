@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe066"/>
+      <stop offset="1" stop-color="#f5b301"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1b2a4a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="40" cy="40" r="20" fill="url(#gold)"/>
+    <circle cx="40" cy="40" r="8" fill="#ffffff"/>
+    <path d="M54 54 L96 96" fill="none" stroke="#1b2a4a" stroke-width="10"/>
+    <path d="M54 54 L96 96" fill="none" stroke="url(#gold)" stroke-width="6"/>
+    <path d="M84 84 L92 76 M92 92 L100 84" fill="none" stroke="#1b2a4a" stroke-width="8"/>
+    <path d="M84 84 L92 76 M92 92 L100 84" fill="none" stroke="url(#gold)" stroke-width="4"/>
+    <rect x="66" y="66" width="44" height="44" rx="8" fill="#8b5cf6"/>
+    <path d="M78 88 C78 80 82 76 88 76 C94 76 98 80 98 88 L98 100 L78 100 Z" fill="#ffd93d"/>
+    <circle cx="88" cy="88" r="4" fill="#1b2a4a"/>
+    <path d="M88 92 L88 98" fill="none" stroke="#1b2a4a" stroke-width="4"/>
+  </g>
+  <circle cx="34" cy="34" r="3" fill="#ffffff" opacity="0.8"/>
+</svg>

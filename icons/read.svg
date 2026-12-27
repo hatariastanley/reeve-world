@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="bookCover" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1b2a4a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 40 C12 34 18 30 26 30 L54 34 L54 96 L26 92 C18 92 12 88 12 82 Z" fill="url(#bookCover)"/>
+    <path d="M108 40 C108 34 102 30 94 30 L66 34 L66 96 L94 92 C102 92 108 88 108 82 Z" fill="url(#bookCover)"/>
+    <path d="M54 34 L66 34 L66 96 L54 96 Z" fill="#f3e8ff"/>
+    <path d="M20 44 L46 47 M20 54 L46 57 M20 64 L46 67 M20 74 L46 77" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
+    <path d="M74 47 L100 44 M74 57 L100 54 M74 67 L100 64 M74 77 L100 74" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.7"/>
+  </g>
+  <g fill="#ffd93d" stroke="#1b2a4a" stroke-width="3" stroke-linejoin="round">
+    <path d="M60 8 L62 16 L70 16 L64 21 L66 29 L60 24 L54 29 L56 21 L50 16 L58 16 Z"/>
+    <path d="M30 12 L31 17 L36 17 L32 20 L33 25 L30 22 L27 25 L28 20 L24 17 L29 17 Z"/>
+    <path d="M90 12 L91 17 L96 17 L92 20 L93 25 L90 22 L87 25 L88 20 L84 17 L89 17 Z"/>
+  </g>
+  <circle cx="60" cy="20" r="2" fill="#ffffff"/>
+</svg>

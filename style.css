@@ -154,3 +154,8 @@ input{min-height:52px;padding:8px 14px;border:3px solid var(--ink);border-radius
 .squares button{aspect-ratio:1;padding:0;border:2px solid #8a5f34;border-radius:8px;background:#f3dca4;font-size:1.4rem}
 @media(min-width:760px){.shelves{grid-template-columns:1fr 1fr}.feature{min-height:320px}}
 @media(max-width:380px){.app{gap:10px}.icon{width:60px;height:60px;font-size:2rem}}
+
+.icon img{width:88%;height:88%;object-fit:contain}
+.app-kinder{text-decoration:none}
+.app-kinder .icon{--a:#ffdb9a;--b:#ee8650}
+.kinder-section{margin:16px 0}

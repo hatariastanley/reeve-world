@@ -68,6 +68,7 @@ function likesView() {
   if (db.likes) enter("likes");
   const chosen = new Set(db.likes || []);
   const draw = () => show(`<h1 class="logo">Reeve's World</h1><div class="checker"></div><h2>What do you like?</h2><p class="sub">Tap as many as you want. You can change this later.</p>
+    ${db.likes ? "" : `<div class="kinder-section shelf">${kindergartenRow()}</div>`}
     <div class="chips">${topicChips(k => chosen.has(k), "like")}</div><button class="btn" data-do="likesDone">Show me stories!</button>${db.likes ? `<button class="btn ghost" data-do="exit">Cancel</button>` : ""}`, false);
   likesView.toggle = k => { chosen.has(k) ? chosen.delete(k) : chosen.add(k); draw(); app.querySelector(`[data-id="${k}"]`).focus(); };
   likesView.done = () => { db.likes = [...chosen]; save(); goHome(); };
@@ -80,8 +81,25 @@ const APPS = {
   stories: ["📚", "Stories", "Dinos, cars, space and more"], bible: ["📖", "Bible Stories", "Brave heroes and big promises"], geo: ["🌍", "Around the World", "26 countries to explore"],
   race: ["🏎️", "Turbo Racer", "Three wild race tracks"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
 };
+const APP_ICONS = {
+  stories: "icons/stories.svg", bible: "icons/bible.svg", geo: "icons/geo.svg",
+  race: "icons/race.svg", escape: "icons/escape.svg", capitals: "icons/capitals.svg", stickers: "icons/stickers.svg"
+};
+
 const GATED = ["race", "escape"];
-const appRow = k => { const [e, n, d] = APPS[k], shut = GATED.includes(k) && locked(); return `<button class="app" data-do="app" data-id="${k}"><span class="icon i-${k}" aria-hidden="true">${e}</span><span class="app-text"><b>${n}</b><span>${d}</span></span><span class="get${shut ? " shut" : ""}">${shut ? "🔒 LOCKED" : "OPEN"}</span></button>`; };
+const appRow = k => {
+  const [, n, d] = APPS[k], shut = GATED.includes(k) && locked();
+  return `<button class="app" data-do="app" data-id="${k}">
+    <span class="icon i-${k}"><img src="${APP_ICONS[k]}" alt=""></span>
+    <span class="app-text"><b>${n}</b><span>${d}</span></span>
+    <span class="get${shut ? " shut" : ""}">${shut ? "Locked" : "Open"}</span>
+  </button>`;
+};
+const kindergartenRow = () => `<a class="app app-kinder" href="explore/">
+  <span class="icon"><img src="icons/fox.svg" alt=""></span>
+  <span class="app-text"><b>Little Explorers</b><span>Kindergarten games</span></span>
+  <span class="get">Open</span>
+</a>`;
 const shelf = (title, keys) => `<section><h2>${title}</h2><div class="shelf">${keys.map(appRow).join("")}</div></section>`;
 function home() {
   run = null;
@@ -90,6 +108,7 @@ function home() {
   show(`<div class="top"><h1 class="logo">Reeve's World</h1></div><div class="checker"></div>
     ${db.lock ? `<p class="goal${readToday() ? " won" : ""}">${readToday() ? "🔓 <b>Games are open for today!</b> Great reading." : "🔒 <b>Read one story and do its quiz</b> to open the games today."}</p>` : ""}
     <button class="feature ${s.topic}" data-do="open" data-id="${s.id}"><img src="img/${s.id}.jpg" alt=""><span class="feature-text"><small>TODAY'S STORY</small><b>${s.emoji} ${esc(s.title)}</b><span>${esc(why)}</span></span><span class="get">READ</span></button>
+    <div class="kinder-section shelf">${kindergartenRow()}</div>
     <div class="shelves">${shelf("Read and explore", ["stories", "bible", "geo"])}${shelf("Games", ["race", "escape", "capitals"])}</div>${shelf("My stuff", ["stickers"])}
     <footer><button class="btn ghost small" data-do="likes">💜 Change what I like</button><button class="btn ghost small" data-do="grown">🔒 Grown-ups</button></footer>`);
 }
