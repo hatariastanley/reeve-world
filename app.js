@@ -1,9 +1,13 @@
 (() => {
 "use strict";
-const S = window.STORIES, C = window.CREDITS, KEY = "reeves-world";
-const TOPICS = { kpop:["🎤","K-pop & Demon Hunters"], beasts:["🦖","Dinosaurs & wild animals"], space:["🚀","Space & robots"], games:["🎮","Video games"], movies:["🏰","Disney & movies"], cars:["🏎️","Cars"], mystery:["🔎","Mysteries"] };
+const ALL = window.STORIES, G = window.GEO, C = window.CREDITS, KEY = "reeves-world";
+const TOPICS = { kpop:["🎤","K-pop & Demon Hunters"], beasts:["🦖","Dinosaurs & wild animals"], space:["🚀","Space & robots"], games:["🎮","Video games"], movies:["🏰","Disney & movies"], cars:["🏎️","Cars"], mystery:["🔎","Mysteries"], history:["🏛️","History"], science:["🧪","Science"], fun:["🎉","Fun stories"] };
+// Spaces have their own page and sticker book, and stay out of the main list and "Picked for you".
+const SPACES = { bible:["📖","Bible Stories","Brave heroes, giant fish and big promises."], geo:["🌍","Around the World","Pick a country. See its capital and a famous place."] };
+const S = ALL.filter(s => !SPACES[s.topic]);
+const label = t => TOPICS[t] || SPACES[t];
 const app = document.getElementById("app"), sheet = document.getElementById("sheet"), toastEl = document.getElementById("toast");
-const byId = id => S.find(s => s.id === id);
+const byId = id => ALL.find(s => s.id === id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const plain = t => t.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
 const wordCount = t => plain(t).split(/\s+/).length;
@@ -53,9 +57,10 @@ function show(html, focus = true) {
 }
 let toastT;
 function toast(t) { toastEl.textContent = t; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), 4500); }
+const flag = id => `<img class="flag" src="flags/${G[id].iso}.svg" alt="">`;
 const card = (s, why = "") => `<button class="card ${s.topic}" data-do="open" data-id="${s.id}">
-  <span class="pic"><img src="img/${s.id}.jpg" alt="" loading="lazy"><span class="tag">${TOPICS[s.topic][0]} ${esc(TOPICS[s.topic][1])}</span>${finished(s.id) ? `<span class="done">✓ Read</span>` : ""}</span>
-  <span class="info"><b>${s.emoji} ${esc(s.title)}</b>${esc(s.hook)}${why ? `<span class="why">${esc(why)}</span>` : ""}</span></button>`;
+  <span class="pic"><img src="img/${s.id}.jpg" alt="" loading="lazy"><span class="tag">${G[s.id] ? `📍 ${esc(G[s.id].place)}` : `${label(s.topic)[0]} ${esc(label(s.topic)[1])}`}</span>${finished(s.id) ? `<span class="done">✓ Read</span>` : ""}</span>
+  <span class="info">${G[s.id] ? `<b class="flagged">${flag(s.id)}${esc(G[s.id].country)}</b>Capital: <strong>${esc(G[s.id].capital)}</strong>` : `<b>${s.emoji} ${esc(s.title)}</b>${esc(s.hook)}`}${why ? `<span class="why">${esc(why)}</span>` : ""}</span></button>`;
 const topicChips = (on, act) => Object.entries(TOPICS).map(([k, [e, n]]) => `<button class="chip ${k}" data-do="${act}" data-id="${k}" aria-pressed="${on(k)}">${e} ${esc(n)}</button>`).join("");
 
 function likesView() {
@@ -71,21 +76,57 @@ function likesView() {
 function home() {
   run = null;
   if (db.likes === null) return likesView();
-  const got = S.filter(s => finished(s.id)).length;
   show(`<div class="top"><h1 class="logo">Reeve's World</h1></div><div class="checker"></div>
     <section style="margin-top:0"><h2>⚡ Picked for you</h2><div class="grid">${picks(3).map(p => card(p.s, p.why)).join("")}</div></section>
-    <section><h2>Sticker book: ${got} of ${S.length}</h2><p class="sub">Finish a story to win its sticker.</p><ul class="stickers">${S.map(s => finished(s.id) ? `<li class="${s.topic}" title="${esc(s.title)}"><span role="img" aria-label="${esc(s.title)}">${s.emoji}</span></li>` : `<li class="no" aria-label="Sticker not won yet">?</li>`).join("")}</ul></section>
+    <section><h2>🚪 Special places</h2><div class="doors">${Object.entries(SPACES).map(([k, [e, n, d]]) => `<button class="door ${k}" data-do="space" data-id="${k}"><span class="big-e" aria-hidden="true">${e}</span><span><b>${n}</b>${d}</span></button>`).join("")}</div></section>
+    ${stickers(S, "Sticker book")}
     <section><h2>All stories</h2><div class="chips" id="filters"></div><div class="grid" id="all"></div></section>
     <footer><button class="btn ghost small" data-do="likes">💜 Change what I like</button><button class="btn ghost small" data-do="grown">🔒 Grown-ups</button></footer>`);
   drawAll();
+}
+function stickers(list, title) {
+  return `<section><h2>${title}: ${list.filter(s => finished(s.id)).length} of ${list.length}</h2><p class="sub">Finish a story to win its sticker.</p><ul class="stickers">${list.map(s => finished(s.id) ? `<li class="${s.topic}" title="${esc(s.title)}"><span role="img" aria-label="${esc(s.title)}">${s.emoji}</span></li>` : `<li class="no" aria-label="Sticker not won yet">?</li>`).join("")}</ul></section>`;
 }
 function drawAll() {
   document.getElementById("filters").innerHTML = `<button class="chip" data-do="filter" data-id="all" aria-pressed="${filter === "all"}">🌟 All</button>` + topicChips(k => filter === k, "filter");
   document.getElementById("all").innerHTML = S.filter(s => filter === "all" || s.topic === filter).sort((a, b) => finished(a.id) - finished(b.id)).map(s => card(s)).join("");
 }
 
+/* ---------- special places ---------- */
+const inSpace = t => ALL.filter(s => s.topic === t);
+function spaceView(t) {
+  run = null;
+  const [e, n, d] = SPACES[t], list = inSpace(t);
+  const groups = t === "geo" ? [...new Set(list.map(s => G[s.id].continent))].map(c => [c, list.filter(s => G[s.id].continent === c)]) : [["", list]];
+  show(`<div class="${t}"><div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div><h1 class="logo space-logo">${e} ${n}</h1><div class="checker"></div><p class="sub">${d}</p>
+    ${t === "geo" ? `<button class="btn" data-do="game">🏆 Play the capital city game</button>` : ""}
+    ${groups.map(([c, l]) => `<section>${c ? `<h2>${esc(c)}</h2>` : ""}<div class="grid">${l.map(s => card(s)).join("")}</div></section>`).join("")}
+    ${stickers(list, t === "geo" ? "Passport stickers" : "Bible stickers")}
+    <footer><button class="btn" data-do="exit">🏠 Home</button></footer></div>`);
+}
+let game = null;
+function startGame() { enter("game"); run = null; game = { list: shuffle(inSpace("geo")).slice(0, 5), n: 0, right: 0 }; gameView(); }
+function gameView() {
+  const { list, n, right } = game;
+  if (n === list.length) return show(`<div class="geo"><article class="page end"><div class="big" aria-hidden="true">${right > 3 ? "🏆" : "🌍"}</div><h1>Capital city game</h1><p class="score">${right} / ${n}</p><p>${right === n ? "Perfect! You are a world champion!" : right > 2 ? "Great job, explorer!" : "Good try! Visit some countries and play again."}</p></article>
+    <footer><button class="btn" data-do="game">Play again</button><button class="btn plain" data-do="exit">🌍 All countries</button></footer></div>`);
+  const s = list[n], g = G[s.id], wrong = shuffle(inSpace("geo").filter(x => x !== s)).slice(0, 2).map(x => G[x.id].capital);
+  show(`<div class="geo">${topBar(n, list.length, `Question ${n + 1} of ${list.length}`)}<article class="page" style="margin-top:16px"><p class="name">Question ${n + 1} of ${list.length}</p><img class="flag huge" src="flags/${g.iso}.svg" alt="Flag of ${esc(g.country)}"><h1>What is the capital of ${esc(g.country)}?</h1>
+    <div class="opts">${shuffle([g.capital, ...wrong]).map(a => `<button class="opt" data-do="guess" data-a="${esc(a)}">${esc(a)}</button>`).join("")}</div><div id="note" aria-live="polite"></div></article></div>`);
+}
+function guess(b) {
+  const g = G[game.list[game.n].id], ok = b.dataset.a === g.capital, note = document.getElementById("note");
+  if (ok) game.right++; else b.classList.add("no");
+  app.querySelectorAll(".opt").forEach(o => { o.disabled = true; if (o.dataset.a === g.capital) o.classList.add("right"); });
+  note.innerHTML = `<div class="note"><p><b>${ok ? "Yes! You got it! 🎉" : `Good try! It is ${esc(g.capital)}.`}</b></p><button class="btn" data-do="nextGuess">${game.n === game.list.length - 1 ? "See my score ▶" : "Next question ▶"}</button></div>`;
+  note.scrollIntoView({ block: "nearest" });
+}
+
 /* ---------- reading ---------- */
-function enter(view) { if (!history.state?.inside) history.pushState({ inside: view }, ""); }
+function enter(view, space) {
+  const at = history.state?.inside;
+  if (!at || (at === "space" && view !== "space")) history.pushState({ inside: view, space }, "");
+}
 function openStory(id) {
   const s = byId(id); if (!s) return;
   enter("story");
@@ -103,9 +144,10 @@ const richText = t => t.split(/(\{[^}]+\})/).map(p => { const m = /^\{([^|]+)\|(
 const photo = s => `<figure class="photo${C[s.id].art ? " drawn" : ""}"><button data-do="zoom" aria-label="Make the picture bigger"><img src="img/${s.id}.jpg" alt="${esc(s.alt)}"></button><figcaption>${C[s.id].art ? "Drawn for this site" : `Picture: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}`}. Tap to make it bigger.</figcaption></figure>`;
 const topBar = (n, total, label) => `<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Back to all stories">✕</button><div class="bar" role="img" aria-label="${label}">${Array.from({ length: total }, (_, i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div></div>`;
 
+const factBar = s => { const g = G[s.id]; return g ? `<dl class="facts"><div>${flag(s.id)}<dd>${esc(g.country)}</dd></div><div><dt>Capital</dt><dd>${esc(g.capital)}</dd></div><div><dt>Famous place</dt><dd>${esc(g.place)}</dd></div><div><dt>Where</dt><dd>${esc(g.continent)}</dd></div></dl>` : ""; };
 function pageView() {
   const { s, page } = run, [h, t] = s.pages[page], last = page === s.pages.length - 1;
-  show(`<div class="${s.topic}">${topBar(page, s.pages.length, `Page ${page + 1} of ${s.pages.length}`)}<div class="reader">${photo(s)}
+  show(`<div class="${s.topic}">${topBar(page, s.pages.length, `Page ${page + 1} of ${s.pages.length}`)}${factBar(s)}<div class="reader">${photo(s)}
     <div><article class="page"><p class="name">${s.emoji} ${esc(s.title)}</p><h1>${esc(h)}</h1><p class="text">${richText(t)}</p>
     ${"speechSynthesis" in window ? `<button class="btn plain small" data-do="voice">🔊 Read to me</button>` : ""}</article>
     <div class="nav">${page ? `<button class="btn ghost" data-do="prev">◀ Back</button>` : ""}<button class="btn" data-do="next">${last ? "Quiz time! 🏁" : "Next ▶"}</button></div></div></div></div>`);
@@ -168,10 +210,15 @@ function endView() {
   show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>${again ? "You read it again!" : "You won a sticker!"}</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
     <p class="wow"><b>🤯 Wow fact:</b> ${esc(s.wow)}</p><p><b>How was this story?</b></p>
     <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="${k === rated}"${k === rated ? ` style="background:var(--lime)"` : ""}>${l}</button>`).join("")}</div></article>
-    <section id="more"></section><footer><button class="btn" data-do="exit">🏠 All stories</button></footer></div>`);
+    <section id="more"></section><footer><button class="btn" data-do="exit">${SPACES[s.topic] ? `${SPACES[s.topic][0]} ${SPACES[s.topic][1]}` : "🏠 All stories"}</button></footer></div>`);
   drawMore();
 }
-function drawMore() { document.getElementById("more").innerHTML = `<h2>What's next?</h2><div class="grid">${picks(2, run.s.id).map(p => card(p.s, p.why)).join("")}</div>`; }
+function nextUp() {
+  const t = run.s.topic; if (!SPACES[t]) return picks(2, run.s.id);
+  const l = inSpace(t), i = l.indexOf(run.s), after = [...l.slice(i + 1), ...l.slice(0, i)];
+  return after.sort((a, b) => finished(a.id) - finished(b.id)).slice(0, 2).map(s => ({ s, why: "" }));
+}
+function drawMore() { document.getElementById("more").innerHTML = `<h2>What's next?</h2><div class="grid">${nextUp().map(p => card(p.s, p.why)).join("")}</div>`; }
 
 /* ---------- grown-ups ---------- */
 function gate() {
@@ -191,6 +238,7 @@ function grown() {
 let leaving = false;
 const goHome = () => { if (history.state?.inside) { leaving = true; history.back(); } else home(); };
 const actions = {
+  space: b => { enter("space", b.dataset.id); spaceView(b.dataset.id); }, game: startGame, guess, nextGuess: () => { game.n++; gameView(); },
   open: b => openStory(b.dataset.id), exit: goHome,
   next: () => { if (run.page < run.s.pages.length - 1) { run.page++; pageView(); } else quizView(); },
   prev: () => { run.page--; pageView(); },
@@ -213,7 +261,7 @@ window.addEventListener("popstate", () => {
     if (!wasOpen) { run.page--; pageView(); }
     return;
   }
-  leaving = false; home();
+  leaving = false; history.state?.inside === "space" ? spaceView(history.state.space) : home();
 });
 window.addEventListener("pagehide", stopVoice);
 if (history.state?.inside) history.replaceState(null, "");
