@@ -192,7 +192,7 @@ window.STORIES = [
   wow:"A Formula One wheel is held on by just one big nut. Most family cars use four or five on each wheel.",
   quiz:[
    {q:"What is the secret to a fast pit stop?",a:["Each person does one small job","One very strong person does it all","A robot changes the tires"],page:1},
-   {q:"Why do cars stop in the pits?",a:["Their tires wear out","They have to switch drivers","The engine needs time to cool down"],page:0},
+   {q:"Why does a Formula One car stop in the pits?",a:["Its tires wear out","It has to switch drivers","The engine needs time to cool down"],page:0},
    {q:"Why must the team be careful as well as quick?",a:["A loose wheel can end the race","The car will run out of battery","The driver cannot see the finish line"],page:3}]},
 
 { id:"moon", topic:"cars", emoji:"🌙", title:"There Are Three Cars Parked on the Moon", hook:"They have been there for more than 50 years. No parking tickets yet!", tags:["space","mystery"],
