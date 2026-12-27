@@ -23,7 +23,7 @@ window.STORIES = [
   wow:"At big shows, some lightsticks can link up and change color together, so the whole crowd becomes a light show.",
   quiz:[
    {q:"What does a trainee do?",a:["Practices for years, hoping to join a band","Sells tickets at the concert","Drives the band from city to city"],page:1},
-   {q:"Why is a mirror wall useful for dancers?",a:["They can check that their moves match","It makes the music louder","It keeps the room warm"],page:2},
+   {q:"Why is a mirror wall useful for dancers?",a:["They can check that their moves match","It lets fans watch from outside","It shows the song lyrics on the glass"],page:2},
    {q:"What is a K-pop \"comeback\"?",a:["When a band brings out new music","When a band comes home from a trip","When a band says sorry to its fans"],page:3}]},
 
 { id:"bear", topic:"kpop", emoji:"🐻", title:"The Bear, the Tiger and the Garlic Dare", hook:"Could you eat just garlic and bitter leaves for 100 days? One animal said yes.", tags:["legend","mystery"],
@@ -87,9 +87,9 @@ window.STORIES = [
    ["A day and a night","Two years later, Jann drove at Le Mans in France. This race lasts for 24 hours! Drivers in a team take turns, all day and all night. Jann's team came third in its {class|a group of cars of the same type that race each other}. The game had helped him learn. But he still had to train hard, stay fit and be brave."]],
   wow:"In 2023, his story became a movie called Gran Turismo.",
   quiz:[
-   {q:"What was the last test in the contest?",a:["A real race in real cars","A spelling test","A race on a phone"],page:1},
+   {q:"What was the last test in the contest?",a:["A real race in real cars","A 24-hour video game marathon","A quiz about car engines"],page:1},
    {q:"Why did a racing simulator help Jann?",a:["Its cars act a lot like real ones","It gave him a free car","It let him skip the contest"],page:0},
-   {q:"How do drivers get through a 24-hour race?",a:["They take turns driving","They drive with their eyes shut","They stop and sleep until morning"],page:3}]},
+   {q:"How do drivers get through a 24-hour race?",a:["They take turns driving","One driver stays in the car the whole time","They pause the race halfway through"],page:3}]},
 
 { id:"engine", topic:"games", emoji:"🔊", title:"The Sound Trick Inside Racing Games", hook:"VROOOM! That roar might be made of lots of little sounds glued together.", tags:["cars","music"],
   alt:"A shiny car engine",
@@ -180,7 +180,7 @@ window.STORIES = [
   quiz:[
    {q:"Why was Bertha's trip so special?",a:["No one had ever driven a car that far","It was the first trip by train","She was racing a horse"],page:1},
    {q:"What did she use to clean the fuel pipe?",a:["Her hat pin","A toothbrush","A garden hose"],page:2},
-   {q:"How did the trip help Carl?",a:["It showed people that the car worked","It made the car go to the Moon","It won him a bag of gold"],page:3}]},
+   {q:"How did the trip help Carl?",a:["It showed people that the car worked","It won a race against a train","It got him a job at a pharmacy"],page:3}]},
 
 { id:"pit", topic:"cars", emoji:"🛞", title:"Four New Tires in Two Seconds", hook:"Say \"one Mississippi, two Mississippi.\" Done! The car has already gone.", tags:["teamwork"],
   alt:"A Formula One team working on a car in the pits",
@@ -192,8 +192,8 @@ window.STORIES = [
   wow:"A Formula One wheel is held on by just one big nut. Most family cars use four or five on each wheel.",
   quiz:[
    {q:"What is the secret to a fast pit stop?",a:["Each person does one small job","One very strong person does it all","A robot changes the tires"],page:1},
-   {q:"Why do cars stop in the pits?",a:["Their tires wear out","The driver needs a nap","They need to be painted"],page:0},
-   {q:"Why must the team be careful as well as quick?",a:["A loose wheel can end the race","The crowd doesn't like noise","The tires are made of glass"],page:3}]},
+   {q:"Why do cars stop in the pits?",a:["Their tires wear out","They have to switch drivers","The engine needs time to cool down"],page:0},
+   {q:"Why must the team be careful as well as quick?",a:["A loose wheel can end the race","The car will run out of battery","The driver cannot see the finish line"],page:3}]},
 
 { id:"moon", topic:"cars", emoji:"🌙", title:"There Are Three Cars Parked on the Moon", hook:"They have been there for more than 50 years. No parking tickets yet!", tags:["space","mystery"],
   alt:"An astronaut next to the Moon car",
@@ -204,7 +204,7 @@ window.STORIES = [
    ["The Moon speed record","The Moon cars were made to go about 8 miles per hour. But an astronaut named Gene Cernan got one up to about 11 miles per hour, going downhill. That is about as fast as a kid on a bike, but it is the Moon record for a person driving! When it was time to go home, there was no room for the cars. So they are still there."]],
   wow:"The Moon has no wind or rain, so the cars' tire tracks may still be there too.",
   quiz:[
-   {q:"Why did the Moon car use batteries?",a:["There is no air on the Moon for a normal engine","Gas is the wrong color","Batteries are lighter than air"],page:1},
+   {q:"Why did the Moon car use batteries?",a:["There is no air on the Moon for a normal engine","Gas engines are too noisy for radios","Normal engines cannot spin wire wheels"],page:1},
    {q:"How did the astronauts fix the fender?",a:["With maps and duct tape","With bubble gum","With a new part from Earth"],page:2},
    {q:"Why are the cars still on the Moon?",a:["There was no room to bring them home","They got stuck in the mud","The astronauts forgot them"],page:3}]},
 
@@ -258,5 +258,5 @@ window.STORIES = [
   quiz:[
    {q:"Why did Mary look for fossils after a storm?",a:["Bits of the cliff fell and showed new ones","The beach was warmer then","The sea monsters came out to play"],page:0},
    {q:"What did people first think the ichthyosaur was?",a:["A crocodile","A whale","A dragon"],page:1},
-   {q:"What was not fair for Mary?",a:["She was not let into the science club","She was not allowed to have a dog","She was not good at reading"],page:3}]}
+   {q:"What was not fair for Mary?",a:["She was not let into the science club","She was not allowed to walk on the beach","She was not allowed to sell her fossils"],page:3}]}
 ];
