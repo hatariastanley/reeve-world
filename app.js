@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const S = window.STORIES, C = window.CREDITS, KEY = "reeves-world";
-const TOPICS = { kpop:["🎤","K-pop & Demon Hunters"], games:["🎮","Video games"], movies:["🏰","Disney & movies"], cars:["🏎️","Cars"], mystery:["🔎","Mysteries"] };
+const TOPICS = { kpop:["🎤","K-pop & Demon Hunters"], beasts:["🦖","Dinosaurs & wild animals"], space:["🚀","Space & robots"], games:["🎮","Video games"], movies:["🏰","Disney & movies"], cars:["🏎️","Cars"], mystery:["🔎","Mysteries"] };
 const app = document.getElementById("app"), sheet = document.getElementById("sheet"), toastEl = document.getElementById("toast");
 const byId = id => S.find(s => s.id === id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,46 +11,11 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const mins = s => s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`;
 
 /* ---------- saved on this device only ---------- */
-const fresh = () => ({ likes: null, hist: [], ratings: {}, outbox: [], code: "" });
+const fresh = () => ({ likes: null, hist: [], ratings: {} });
 let db = fresh();
 try { db = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* private mode or damaged data: start fresh */ }
-if (db.code && !/^[0-9a-f-]{36}$/i.test(db.code)) { db.code = ""; db.outbox = []; }
+delete db.code; delete db.outbox;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
-
-/* ---------- notifications to the grown-up ---------- */
-const validCode = c => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(c);
-let sending = false;
-async function flush() {
-  if (sending || !db.code) return;
-  sending = true;
-  try {
-    while (db.outbox.length) {
-      const m = db.outbox[0];
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
-      try {
-        const r = await fetch("https://api.web3forms.com/submit", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ access_key: db.code, from_name: "Story quiz", ...m }) });
-        if (!r.ok || !(await r.json()).success) throw new Error(r.status);
-      } finally { clearTimeout(t); }
-      db.outbox.shift(); save();
-    }
-    return true;
-  } catch { return false; }
-  finally { sending = false; }
-}
-function notify(subject, message) {
-  if (!db.code) return Promise.resolve(false);
-  db.outbox.push({ subject, message });
-  db.outbox = db.outbox.slice(-30);
-  save();
-  return flush();
-}
-function readSetupLink() {
-  const m = /[#&]notify=([^&]+)/.exec(location.hash);
-  if (!m || !validCode(m[1]) || m[1] === db.code) return;
-  db.code = m[1]; save();
-  notify("Reeve's World is connected", "You will get an email each time a story quiz is finished.")
-    .then(ok => toast(ok ? "Grown-up messages are on!" : "Saved. The test message will be sent when you are online."));
-}
 
 /* ---------- picking stories ---------- */
 const finished = id => db.hist.some(h => h.id === id);
@@ -192,7 +157,6 @@ function report(r) {
   const score = r.first.filter(Boolean).length, total = r.s.quiz.length, [level, text] = readCheck(r), secs = Math.round(r.secs.reduce((a, b) => a + b, 0));
   const h = { id: r.s.id, at: Date.now(), score, total, level, text, secs, heard: r.heard.size, words: r.words, missed: r.missed };
   db.hist.push(h); db.hist = db.hist.slice(-300); save();
-  notify(`Quiz: ${score} of ${total} right on first try`, summary(h));
 }
 const summary = h => [`Story: ${byId(h.id)?.title || h.id}`, `Reading check: ${h.text} (${mins(h.secs)})`,
   h.heard ? `Listened to ${h.heard} page${h.heard > 1 ? "s" : ""} read aloud` : "", h.missed.length ? `Missed at first: ${h.missed.join(" / ")}` : ""].filter(Boolean).join("\n");
@@ -218,12 +182,9 @@ function gate() {
 function grown() {
   enter("grown"); run = null;
   show(`<div class="top"><h1 style="font-size:1.5rem">For grown-ups</h1><button class="btn ghost small" data-do="exit">✕ Close</button></div>
-    <div class="panel"><h2>Quiz results by email</h2><p><b>${db.code ? "On" : "Off"}.</b> ${db.code ? "An email is sent after each quiz." : "Get a free access key at web3forms.com, then paste it here."}${db.outbox.length ? ` ${db.outbox.length} waiting to send.` : ""}</p>
-      <div class="row"><input id="code" placeholder="Access key" value="${esc(db.code)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Access key"><button class="btn small" data-do="saveCode">Save and test</button>${db.code ? `<button class="btn plain small" data-do="codeOff">Turn off</button>` : ""}</div>
-      <p>Emails go through Web3Forms. They have the story title, score and reading time, and never a name.</p></div>
     <div class="panel"><h2>Reading log</h2>${db.hist.length ? `<ul class="log">${db.hist.slice(-40).reverse().map(h => `<li><b>${h.score}/${h.total} · ${esc(byId(h.id)?.title || h.id)}</b><small>${new Date(h.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small><small style="white-space:pre-line">${esc(summary(h).split("\n").slice(1).join("\n"))}</small></li>`).join("")}</ul>` : "<p>No stories finished yet.</p>"}
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
-    <div class="panel"><h2>About</h2><p>Reading history stays on this device. <a href="credits.html">Photo credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
+    <div class="panel"><h2>About</h2><p>Reading history stays on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
 /* ---------- events ---------- */
@@ -241,16 +202,7 @@ const actions = {
   likes: likesView, like: b => likesView.toggle(b.dataset.id), likesDone: () => likesView.done(),
   grown: gate,
   gateOk: () => { const g = document.getElementById("gate"), ok = g.value.trim() === g.dataset.ans; sheet.close(); ok ? grown() : toast("That's not it."); },
-  saveCode: async () => {
-    const c = document.getElementById("code").value.trim();
-    if (!validCode(c)) return toast("That doesn't look right. Paste the whole access key from the Web3Forms email.");
-    db.code = c; save();
-    const ok = await notify("Test from Reeve's World", "It works! Quiz results will show up here.");
-    grown();
-    toast(ok ? "Test sent. Check your email." : "Could not send. Check the key. It will try again later.");
-  },
-  codeOff: () => { db.code = ""; db.outbox = []; save(); history.replaceState(history.state, "", location.pathname); grown(); },
-  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes, code: db.code }; save(); grown(); } }
+  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes }; save(); grown(); } }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) actions[b.dataset.do]?.(b); });
 sheet.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gate") { e.preventDefault(); actions.gateOk(); } });
@@ -263,10 +215,7 @@ window.addEventListener("popstate", () => {
   }
   leaving = false; home();
 });
-window.addEventListener("hashchange", readSetupLink);
-window.addEventListener("online", flush);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
 window.addEventListener("pagehide", stopVoice);
 if (history.state?.inside) history.replaceState(null, "");
-readSetupLink(); home(); flush();
+home();
 })();

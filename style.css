@@ -10,7 +10,7 @@ h1:focus,h2:focus{outline:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:4px solid var(--lime);outline-offset:3px}
-.kpop{--c:#ff7cc4}.games{--c:var(--cyan)}.movies{--c:#b69bff}.cars{--c:var(--orange)}.mystery{--c:var(--lime)}
+.kpop{--c:#ff7cc4}.beasts{--c:#7dff9b}.space{--c:#6db8ff}.games{--c:var(--cyan)}.movies{--c:#b69bff}.cars{--c:var(--orange)}.mystery{--c:var(--lime)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .logo{font-size:clamp(1.9rem,8vw,3.6rem);color:var(--lime);text-shadow:3px 3px 0 var(--pink)}
 .checker{height:14px;margin:12px 0 18px;border-radius:4px;background:repeating-conic-gradient(#fff 0 25%,#2b2450 0 50%) 0 0/14px 14px}

@@ -1,5 +1,161 @@
 // Text markup: {word|kid-friendly meaning}. In every quiz question the first answer is the correct one; the app shuffles them.
 window.STORIES = [
+{ id:"trex", topic:"beasts", emoji:"🦖", title:"T. Rex: Tiny Arms, Monster Bite", hook:"It could crunch through bone. So why were its arms so silly?", tags:["dinosaurs","science"],
+  alt:"A huge Tyrannosaurus rex skeleton with its jaws open",
+  pages:[
+   ["As long as a bus","Imagine a meat-eater about 40 feet long. That is as long as a big city bus! Its hips were taller than a basketball hoop. This was Tyrannosaurus rex. Its name means \"tyrant lizard king\". A {tyrant|a mean ruler who bosses everyone around} is a very mean ruler. Good name!"],
+   ["Bananas of doom","T. rex teeth were not thin like knives. They were thick, like bananas. Scientists even call them \"lethal bananas\"! Thick teeth don't snap easily. T. rex had one of the strongest bites of any land animal ever. It could crunch right through bone. How do we know? Scientists found crushed bone inside {fossil|something left from a living thing, turned to rock over a very long time} poop!"],
+   ["About those arms","Now for the funny part. A T. rex was huge, but its arms were only about three feet long. It could not even reach its own mouth! But don't laugh too hard. Those little arms were strong. One arm muscle may have been able to lift more than 400 pounds. That is about as heavy as a big male lion."],
+   ["An unsolved puzzle","So what were the arms for? Nobody knows for sure. Maybe they held on to {prey|an animal that another animal hunts for food} that was trying to get away. Maybe they helped T. rex push itself up off the ground. Or maybe it didn't need them much, because its giant head did all the work. What do you think?"]],
+  wow:"T. rex lived closer in time to YOU than to Stegosaurus. Stegosaurus was gone about 80 million years before T. rex showed up!",
+  quiz:[
+   {q:"Why were thick teeth good for T. rex?",a:["They didn't snap easily when it bit bone","They made it easier to chew leaves","They helped it bite very quietly"],page:1},
+   {q:"What was surprising about its little arms?",a:["They were very strong","They had no fingers","They were covered in teeth"],page:2},
+   {q:"What were the arms for?",a:["Scientists are still not sure","Scientists proved they were for swimming","Scientists proved they were for digging nests"],page:3}]},
+
+{ id:"shrimp", topic:"beasts", emoji:"🥊", title:"The Fastest Punch in the Sea", hook:"It's smaller than your shoe. It punches like a superhero.", tags:["animals","science"],
+  alt:"A bright green, red and blue mantis shrimp on the sea floor",
+  pages:[
+   ["Meet the champion","In the warm ocean lives a small animal with a big secret. It is green, red, orange and blue, like a clown ready for a party. It is called the peacock mantis shrimp. It is only a few inches long. But crabs and snails are terrified of it. Why? Because it can PUNCH."],
+   ["Faster than a blink","Under its head are two hard clubs. It folds them up and locks them, like pulling back a {catapult|a machine that stores up energy and then flings something}. Then it lets go. BAM! The club shoots out at about 50 miles an hour, from a standing start. You could never see it. It is all over long before you can blink."],
+   ["Two hits in one","The punch is so fast that it makes tiny bubbles in the water. When the bubbles pop, they hit the snail too! So every punch hits twice. First comes the club. Then come the bubbles. Crack! The hard {shell|the hard outside that protects an animal like a snail} breaks open, and dinner is ready."],
+   ["Copying the club","Here is a puzzle. If you punched a rock all day, you would hurt your hand. So why doesn't the club break? Scientists looked inside. They found many thin layers, stacked in a twisting pattern, which stop cracks from spreading. Now {engineers|people who use science to design and build things} copy the pattern to make tougher materials. One day it may help protect airplanes!"]],
+  wow:"A mantis shrimp isn't really a shrimp! It is a cousin of shrimps and crabs. And each of its eyes can look in a different direction.",
+  quiz:[
+   {q:"How does a mantis shrimp get its food?",a:["It smashes shells with its clubs","It traps crabs in a sticky web","It steals food from bigger fish"],page:2},
+   {q:"Why does one punch hit twice?",a:["First the club hits, then popping bubbles hit","It always punches with its tail as well","The snail bounces off a rock"],page:2},
+   {q:"Why do engineers study its club?",a:["To learn how to make tougher materials","To learn how to paint bright colors","To learn how to breathe underwater"],page:3}]},
+
+{ id:"shark", topic:"beasts", emoji:"🦈", title:"Sharks Are Older Than Trees", hook:"Sharks were swimming around before the first dinosaur was born.", tags:["animals","dinosaurs"],
+  alt:"A great white shark swimming in blue water",
+  pages:[
+   ["Before the dinosaurs","Get in a time machine. Go back more than 400 million years. There are no dinosaurs. There are no birds. There are not even any trees! But look in the sea. The first members of the shark family are already there. Sharks have lived through several giant {extinctions|times when many kinds of living things die out forever}. The one that finished off T. rex did not finish off sharks."],
+   ["The tooth machine","Losing a tooth is a big deal for you. For a shark, it is just another day. Behind its front teeth are more rows of teeth, waiting. When one falls out, the next one moves forward, like a {conveyor belt|a moving belt that carries things along, like at a store checkout}. Some sharks go through 30,000 teeth in one life. The tooth fairy would go broke!"],
+   ["No bones allowed","Feel the top of your ear. It is bendy, isn't it? That is {cartilage|the strong, bendy stuff in your ears and nose}. A shark's whole skeleton is made of cartilage. It has no bones at all! Cartilage is lighter than bone. That helps a shark float and swim without getting tired so fast."],
+   ["A secret superpower","Sharks can do something you can't. They can feel electricity! Every living thing makes a tiny bit of it, even a fish hiding under sand. Little jelly-filled dots on a shark's nose can sense it. So hiding doesn't always work. But don't worry. Sharks hardly ever bite people. We are not on their menu."]],
+  wow:"Greenland sharks can live for more than 250 years. One swimming today could be older than the United States!",
+  quiz:[
+   {q:"What happens when a shark loses a tooth?",a:["A new one moves forward to fill the gap","It stops eating until the tooth heals","It has one less tooth forever"],page:1},
+   {q:"What is a shark's skeleton made of?",a:["Bendy cartilage, like your ears","Very heavy bone","Hard shell, like a crab"],page:2},
+   {q:"How can a shark find a fish hiding under sand?",a:["It feels the fish's tiny bit of electricity","It digs up the whole sea floor","It waits for the fish to sneeze"],page:3}]},
+
+{ id:"inky", topic:"beasts", emoji:"🐙", title:"Inky's Great Escape", hook:"One morning the octopus tank had a gap at the top. And no Inky.", tags:["animals","mystery"],
+  alt:"An octopus with curling arms covered in round suckers",
+  pages:[
+   ["The empty tank","Inky was an octopus. He lived at an {aquarium|a place where people can see sea animals} in New Zealand with another octopus called Blotchy. One morning in 2016, the workers came in and counted. One octopus. Only one! Blotchy was still there. Inky was gone. The top of the tank had been left open, just a little bit."],
+   ["Follow the clues","Nobody saw what happened. But there was a trail of octopus tracks on the floor! The workers think Inky squeezed out of the gap at night. Then he slid across the floor to a drain. The pipe was only about six inches wide, and longer than ten cars parked in a row. At the other end was the sea!"],
+   ["How did he fit?","An octopus has no bones at all. The only hard part of its body is its {beak|a hard, sharp mouth, like a parrot has}. So if the beak can fit through a hole, the rest can usually squish through as well. Imagine pouring yourself through a mail slot! That makes an octopus one of the best escape artists on Earth."],
+   ["One smart animal","Octopuses are clever too. They can solve {mazes|puzzles made of twisting paths} and open jars. One octopus even set a world record for opening jars! Inky was never found. We don't know where he went next. But the drain led to the ocean, so people like to think that he made it home."]],
+  wow:"An octopus has three hearts, and its blood is blue!",
+  quiz:[
+   {q:"What clue did Inky leave behind?",a:["Tracks across the floor","A broken window","Ink on the door handle"],page:1},
+   {q:"Why can an octopus squeeze through small holes?",a:["It has no bones","It can shrink its beak","It covers itself in oil"],page:2},
+   {q:"Where did the drain lead?",a:["To the sea","To another tank","To the parking lot"],page:1}]},
+
+{ id:"rover", topic:"space", emoji:"🤖", title:"The Robot That Sang to Itself on Mars", hook:"It has a laser, six wheels, and a very lonely birthday.", tags:["robots","space"],
+  alt:"The Curiosity robot taking a picture of itself on the dusty orange ground of Mars",
+  pages:[
+   ["A robot far from home","Say hello to Curiosity. It is a robot as big as a car, and it lives on Mars! It has six wheels, a long arm and lots of cameras. No person has ever been to Mars. So Curiosity goes exploring for us. It is called a {rover|a robot car that explores another world}."],
+   ["The scariest landing ever","Getting there was wild. In 2012, the rover zoomed toward Mars inside a spacecraft. A huge parachute slowed it down. Then rockets fired. A kind of flying crane lowered the rover to the ground on ropes. It all took about seven minutes. The people on Earth could only wait and hope. It worked!"],
+   ["Zap that rock","Curiosity has a laser on its head. Really! It can zap a rock from across a room and turn a tiny bit of it into a glowing puff. The color of the glow tells scientists what the rock is made of. Curiosity found out that this dry place once had a lake. Tiny living things, called {microbes|living things too small to see without a microscope}, could have lived there!"],
+   ["Happy birthday to me","Curiosity has a machine that shakes bits of Mars dirt. When it shakes, it hums. On August 5, 2013, the rover had been on Mars for one year. So scientists made the machine hum a tune. It was \"Happy Birthday\"! A robot, all alone on a planet, sang to itself. It was probably the first song ever played by a machine on Mars."]],
+  wow:"Curiosity's wheels leave a secret message in the dirt. The holes in them spell JPL, the name of the lab that built it, in Morse code!",
+  quiz:[
+   {q:"Why does Curiosity zap rocks with a laser?",a:["To find out what they are made of","To clear a road for other robots","To keep itself warm at night"],page:2},
+   {q:"How did the robot \"sing\"?",a:["A shaking machine hummed the tune","An astronaut played it a song","The wind blew through its wheels"],page:3},
+   {q:"What did scientists learn about that place on Mars?",a:["It once had a lake","It is covered in grass","It is hotter than the Sun"],page:2}]},
+
+{ id:"toilet", topic:"space", emoji:"🚽", title:"How Do Astronauts Poop in Space?", hook:"Everything floats in space. Yes. EVERYTHING.", tags:["space","science"],
+  alt:"An astronaut floating inside a space station",
+  pages:[
+   ["The big question","Kids ask astronauts this all the time. It's a good question! On a space station, everything floats. Pencils float. Sandwiches float. People float. So think about using the toilet. On Earth, everything drops down into the water. In space, nothing drops. Uh-oh."],
+   ["The toilet that sucks","A space toilet works like a {vacuum cleaner|a machine that sucks up dirt}. Air pulls everything down and away. For pee, there is a hose with a funnel. For poop, there is a small seat with a hole. Astronauts hold on with straps or bars for their feet, so they don't float off in the middle! It takes practice. They train for it on Earth."],
+   ["Runaway poop!","The first astronauts had no toilet at all. They used bags! In 1969, three astronauts were on the Apollo 10 trip to the Moon. Suddenly one of them asked for a napkin, quick. A poop was floating through the air! They all said it wasn't theirs. It is written down in the real NASA {records|notes that are kept so people can look back}. Nobody ever owned up."],
+   ["Coffee, anyone?","Water is heavy, and it costs a lot to send it to space. So the space station cleans old water and uses it again. Even pee! Machines clean it until it is safe and fresh to drink. Astronauts like to joke about it: \"Yesterday's coffee is tomorrow's coffee.\" Would you take a sip?"]],
+  wow:"Some space poop is packed into a cargo ship that burns up high above Earth. It can glow like a shooting star!",
+  quiz:[
+   {q:"What pulls everything down into a space toilet?",a:["Moving air","A big magnet","Very cold water"],page:1},
+   {q:"Why do astronauts hold on with their feet?",a:["So they don't float away","So the toilet will turn on","So they can reach the door"],page:1},
+   {q:"What happens to old water on the space station?",a:["It is cleaned and used again","It is frozen into ice toys","It is poured out of a window"],page:3}]},
+
+{ id:"dart", topic:"space", emoji:"💥", title:"The Spaceship That Crashed on Purpose", hook:"NASA smashed a spaceship into a space rock. And everybody cheered!", tags:["robots","space","science"],
+  alt:"A gray, bumpy asteroid covered in boulders against black space",
+  pages:[
+   ["What if?","A giant space rock helped to wipe out the dinosaurs. The dinosaurs had no space program. We do! So scientists asked a big question. If an {asteroid|a big rock that flies around the Sun} ever came toward Earth, could we push it out of the way? There was only one way to find out."],
+   ["Pick a target","They built a spaceship called DART. It weighed about as much as a cow. Then they picked a rock called Dimorphos. It is wider than a football field is long. It goes around a bigger asteroid, like a tiny moon. It was millions of miles away, and it was no danger to us. It was just for practice."],
+   ["Five, four, three...","On September 26, 2022, DART raced at the rock at about 14,000 miles an hour. It steered itself! Its camera sent back pictures all the way. First there was a dot. Then a gray egg. Then rocks and pebbles, closer and closer. Then the screen went blank. SMASH! And the scientists jumped up and cheered."],
+   ["Did it work?","Before the crash, the little rock took almost 12 hours to go around the big one. The team hoped to change that by at least 73 seconds. They changed it by more than half an hour! For the first time, people had moved a space rock. No known big asteroid is about to hit us. But now we know a {nudge|a small push} can work."]],
+  wow:"The crash threw so much dust into space that the asteroid grew a tail thousands of miles long, like a comet!",
+  quiz:[
+   {q:"Why did NASA crash the spaceship?",a:["To test if we could push an asteroid","Because the spaceship was too old","To look for gold inside the rock"],page:0},
+   {q:"How did scientists know the plan worked?",a:["The rock's trip around got shorter by many minutes","The rock broke in half and fell to Earth","The spaceship flew home and told them"],page:3},
+   {q:"What did the camera see last?",a:["Rocks and pebbles, very close up","The planet Mars","A second spaceship"],page:2}]},
+
+{ id:"hole", topic:"space", emoji:"🍝", title:"The Black Hole That Turns You Into Spaghetti", hook:"Scientists have a real word for it. It's as silly as it sounds.", tags:["space","science"],
+  alt:"A dark round black hole with a glowing orange ring of hot gas around it",
+  pages:[
+   ["Not really a hole","A black hole isn't an empty hole. It is the opposite! It is a huge amount of stuff squashed into a tiny space. Some are made when a giant star runs out of fuel and falls in on itself. Imagine squashing a mountain into something smaller than a pea. That is the idea!"],
+   ["No way out","{Gravity|the pull that keeps your feet on the ground} is what pulls you back down when you jump. A black hole has super-strong gravity. If you get too close, nothing can get out. Not a rocket. Not even light, the fastest thing there is! That is why it looks black. The edge is called the {event horizon|the line around a black hole that nothing can come back from}. It is the point of no return."],
+   ["Turned into noodles","Now for the silly part. Say you fell in feet first. The pull on your feet would be much stronger than the pull on your head. So you would be stretched, longer and thinner, like a noodle! Scientists have a real word for this. It is \"spaghettification\" (say: spuh-GET-ih-fih-KAY-shun). Try saying it three times fast!"],
+   ["Are we safe?","Yes! The nearest black hole we know about is so far away that its light takes more than 1,000 years to get here. And black holes don't go around sucking everything up like vacuum cleaners. You have to get very close. In 2019, scientists showed the first real picture of one. It looked like a glowing orange donut."]],
+  wow:"There is a giant black hole in the middle of our own galaxy. It weighs as much as about 4 million Suns!",
+  quiz:[
+   {q:"Why does a black hole look black?",a:["Light can't get out of it","It is painted by space dust","It is always night there"],page:1},
+   {q:"What does \"spaghettification\" mean?",a:["Being stretched long and thin","Being cooked by a hot star","Being covered in red dust"],page:2},
+   {q:"Why are we safe from black holes?",a:["They are very, very far away","They only pull on metal","They are asleep in the daytime"],page:3}]},
+
+{ id:"creeper", topic:"games", emoji:"💣", title:"The Minecraft Monster Made by Mistake", hook:"Sssss... The Creeper was supposed to be a pig!", tags:["computers","mystery"],
+  alt:"A drawing of a blocky pink pig next to a tall, stretched pig that went wrong, with a question mark above it",
+  pages:[
+   ["Sssss... BOOM!","You are building the best house ever in Minecraft. It is quiet. Too quiet. Then you hear it. Sssss... BOOM! There goes your wall. It was a Creeper, the green monster with the sad face. It is one of the most famous monsters in video games. And it was a total {accident|something that happens when you didn't mean it to}."],
+   ["A pig gone wrong","In 2009, a man named Markus Persson was making Minecraft. He wanted to add a pig. To make one, you type in numbers: how long it is and how tall it is. But he mixed the two numbers up! His pig was not long and low. It was tall and thin, with little feet at the bottom. It looked very creepy."],
+   ["Don't press delete","A mistake in a computer game is called a {bug|a mistake in a computer program}. Most people fix a bug right away. But Markus looked at his weird, tall pig and had an idea. He would keep it for a creepy creature! He made it green, a bit like the leaves in the game. He made it sneak up on players. The Creeper was born."],
+   ["Good mistakes","The Creeper is now on shirts, toys and lamps all over the world. All because someone looked at a mistake and asked, \"What else could this be?\" So the next time your drawing goes wrong, or your blocks fall over, stop and look. You might have just {invented|made something for the very first time} something great."]],
+  wow:"If lightning hits a Creeper, it turns into a Charged Creeper with an even bigger boom. And Creepers are scared of cats!",
+  quiz:[
+   {q:"What was the Creeper supposed to be?",a:["A pig","A tree","A zombie"],page:1},
+   {q:"What went wrong?",a:["Two numbers got mixed up","The computer ran out of green","Someone spilled a drink on the computer"],page:1},
+   {q:"Why didn't Markus delete it?",a:["He thought it would make a good creepy creature","He didn't know how to delete it","His friends had already bought toys of it"],page:2}]},
+
+{ id:"dagger", topic:"mystery", emoji:"🗡️", title:"King Tut's Dagger From Space", hook:"He became king when he was about your age. His dagger was not from Earth.", tags:["space","history"],
+  alt:"The gold mask of King Tut, with blue stripes and dark eyes",
+  pages:[
+   ["The kid king","Imagine being the boss of a whole country when you are 8 or 9 years old. That happened to Tutankhamun (say: toot-ahn-KAH-mun). He became king of Egypt more than 3,300 years ago! People call him King Tut. He died when he was only about 19. Then sand and rocks hid his {tomb|a place where a dead person is buried}, and it was almost forgotten."],
+   ["Wonderful things","In 1922, a man named Howard Carter was searching in Egypt. His team found a step in the ground. Then more steps. Then a sealed door! Carter made a small hole and held up a candle. Someone asked, \"Can you see anything?\" He said, \"Yes, wonderful things!\" Inside were gold beds, {chariots|fast carts with two wheels, pulled by horses}, games and a mask of solid gold."],
+   ["The strange dagger","Tucked in the cloth around the king was a dagger. Its handle was gold. But its blade was iron, and that was very odd. Back then, people in Egypt did not yet know how to get iron out of rocks. To them, iron was rarer than gold! So where did the metal come from?"],
+   ["Case solved","In 2016, scientists checked the blade with {X-rays|invisible rays that can show what is inside things}. They did not even have to scratch it. The iron was mixed with a lot of a metal called nickel. That is just what you find in space rocks! The iron had fallen from the sky as a {meteorite|a space rock that has landed on Earth}. King Tut had a dagger from space!"]],
+  wow:"King Tut was buried with board games. He had several sets of a game called senet, so he would never be bored!",
+  quiz:[
+   {q:"Why was an iron blade so strange?",a:["People there couldn't get iron out of rocks yet","Iron was too soft to cut anything","Kings were only allowed to use wood"],page:2},
+   {q:"Where did the iron come from?",a:["A rock that fell from space","A shipwreck","The bottom of a volcano"],page:3},
+   {q:"What did scientists use to solve the puzzle?",a:["X-rays","A treasure map","A trained dog"],page:3}]},
+
+{ id:"pickles", topic:"mystery", emoji:"🐶", title:"Pickles, the Dog Who Saved the World Cup", hook:"Police couldn't find the stolen trophy. Then a dog went for a walk.", tags:["sports","animals"],
+  alt:"A drawing of a black-and-white dog sniffing a newspaper parcel under a bush, with a gold trophy peeking out",
+  pages:[
+   ["Stolen!","It is March 1966. In four months, England will host the soccer World Cup. The winner's trophy is on show in London, in a glass case. Guards are watching the building. But the guards are not looking at the case all the time. A thief sneaks in at the back and opens the lock. When the guards check again, the trophy is gone!"],
+   ["The hunt","The whole world heard the news. Then a letter came. It asked for a lot of money, or the trophy would be melted! That is called a {ransom|money that a thief asks for before giving something back}. The police set a trap with a suitcase. Most of the \"money\" inside was just paper! They caught a man. But he did not have the trophy with him."],
+   ["Good boy!","One week after the theft, a man named David Corbett took his dog for a walk. The dog was called Pickles. Pickles ran to a {hedge|a row of bushes, like a wall made of leaves} and began to sniff. He would not stop! Under it was a parcel, wrapped in old newspaper and tied with string. David tore it open. It was the World Cup!"],
+   ["A star is born","Pickles was a hero. He got a medal. He went on TV. He was even in a movie! David got a big {reward|a prize for doing something good} too. And that summer, England won the World Cup, for the first time ever. The England team held up the very same trophy that a dog had found under a bush."]],
+  wow:"After that scare, a secret copy of the trophy was made. It was used for parties so the real one could stay safe!",
+  quiz:[
+   {q:"Where did Pickles find the trophy?",a:["Under a hedge, wrapped in newspaper","In a suitcase at the police station","Buried in the sand at a beach"],page:2},
+   {q:"What trick did the police play?",a:["They filled a suitcase with mostly fake money","They dressed up as soccer players","They hid inside the glass case"],page:1},
+   {q:"What happened that summer?",a:["England won the World Cup","The trophy was melted down","Pickles joined the police"],page:3}]},
+
+{ id:"truck", topic:"cars", emoji:"🛻", title:"The First Monster Truck", hook:"He drove over two cars in a field, just for a joke. Then the world went wild!", tags:["history"],
+  alt:"A blue monster truck called Bigfoot with giant tires",
+  pages:[
+   ["A truck that kept breaking","In the 1970s, a man named Bob Chandler had a blue pickup truck. He loved to drive it hard through the mud. So it broke. A lot! Each time, he fixed it with bigger and stronger parts. Bigger parts needed bigger tires. And bigger tires needed even bigger parts. The truck grew and grew!"],
+   ["How it got its name","Bob had a habit. He always pushed the gas pedal down too hard. His friend said he broke things because of his big, heavy foot. So they called the truck Bigfoot! It got {axles|the strong bars that join the wheels} from an old army machine. Even its back wheels could steer."],
+   ["Crunch!","In 1981, Bob had a funny idea. He put two old, broken cars in a field. Then he drove right over the top of them. CRUNCH! He filmed it as a joke and played the video in his shop. A man who ran car shows saw it. \"Can you do that in front of a crowd?\" he asked. Bob wasn't sure. But he said yes."],
+   ["Monsters everywhere","The crowd loved it! Soon people all over the country were building giant trucks. Today, monster trucks race, jump and do backflips. Most have tires 66 inches tall. That is taller than most 12-year-olds! The driver sits in the middle, strapped in tight. And there is a {remote|a control that works from far away} switch, so someone outside can stop the engine if there is trouble."]],
+  wow:"One truck, called Bigfoot 5, has tires 10 feet tall. That is as high as a basketball hoop! They came from a giant army machine used in Alaska.",
+  quiz:[
+   {q:"Why did the truck keep getting bigger?",a:["Bob fixed it with bigger, stronger parts","Bob wanted to fit more friends inside","A rule said trucks had to be tall"],page:0},
+   {q:"Why was it called Bigfoot?",a:["Bob pushed the gas pedal with a heavy foot","It left giant footprints in the snow","It had a picture of a foot on the door"],page:1},
+   {q:"How did car crushing begin?",a:["As a joke that Bob filmed in a field","As a way to clean up a junkyard","As a scene in a cartoon"],page:2}]},
+
 { id:"kpdh", topic:"kpop", emoji:"🐯", title:"The Secret Behind the Blue Tiger", hook:"The silly tiger in KPop Demon Hunters is hundreds of years old. Sort of!", tags:["movies","mystery"],
   alt:"A drawing of three singers on stage under a glowing blue tiger sign",
   pages:[

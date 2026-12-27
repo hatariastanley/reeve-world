@@ -1,4 +1,49 @@
 window.CREDITS = {
+ "trex": {
+  "by": "Zissoudisctrucker",
+  "lic": "CC BY-SA 4.0"
+ },
+ "shrimp": {
+  "by": "Silke Baron",
+  "lic": "CC BY 2.0"
+ },
+ "shark": {
+  "by": "Hermanus Backpackers",
+  "lic": "CC BY 2.0"
+ },
+ "inky": {
+  "by": "H. Zell",
+  "lic": "CC BY-SA 3.0"
+ },
+ "rover": {
+  "by": "NASA/JPL-Caltech/MSSS",
+  "lic": "Public domain"
+ },
+ "toilet": {
+  "art": true
+ },
+ "dart": {
+  "by": "NASA/Johns Hopkins APL",
+  "lic": "Public domain"
+ },
+ "hole": {
+  "by": "NASA’s Goddard Space Flight Center/Jeremy Schnittman, cmglee",
+  "lic": "CC BY-SA 4.0"
+ },
+ "creeper": {
+  "art": true
+ },
+ "dagger": {
+  "by": "Mark Fischer",
+  "lic": "CC BY-SA 2.0"
+ },
+ "pickles": {
+  "art": true
+ },
+ "truck": {
+  "by": "BigfootFan",
+  "lic": "CC BY-SA 4.0"
+ },
  "kpdh": {
   "art": true
  },
