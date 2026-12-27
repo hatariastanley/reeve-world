@@ -1,11 +1,11 @@
 // Text markup: {word|kid-friendly meaning}. In every quiz question the first answer is the correct one; the app shuffles them.
 window.STORIES = [
 { id:"kpdh", topic:"kpop", emoji:"🐯", title:"The Secret Behind the Blue Tiger", hook:"The silly tiger in KPop Demon Hunters is hundreds of years old. Sort of!", tags:["movies","mystery"],
-  alt:"A drawing of a silly blue tiger and a magpie on a concert stage",
+  alt:"A drawing of three singers on stage under a glowing blue tiger sign",
   pages:[
    ["Singers by day, hunters by night","In the movie KPop Demon Hunters, Rumi, Mira and Zoey are the stars of a band called HUNTR/X. They sing to huge crowds. They also fight demons! The movie came out in June 2025, and it became the most-watched movie Netflix had ever made. But some of its best ideas are very, very old."],
    ["A tiger with a funny face","Remember the big blue tiger with the goofy grin? The movie makers call him Derpy. He looks like the tigers in {minhwa|a kind of Korean folk art, painted for ordinary people} (say: min-hwa). These are old Korean paintings that people hung in their homes. The artists often gave their tigers round eyes and silly smiles."],
-   ["Why is there a bird?","Look at our drawing for this story. See the bird? It is a {magpie|a clever black-and-white bird with a long tail}. Old Korean paintings often show a tiger and a magpie together. The tiger could stand for powerful, bossy people. The clever little bird was not scared of him at all. It was a sneaky way to make fun of the bosses!"],
+   ["The tiger's little friend","In the movie, a bird follows the tiger around. That idea is old too! It is a {magpie|a clever black-and-white bird with a long tail}. Old Korean paintings often show a tiger and a magpie together. The tiger could stand for powerful, bossy people. The clever little bird was not scared of him at all. It was a sneaky way to make fun of the bosses!"],
    ["A clue hidden in a name","The rival band is called the Saja Boys. That name is a clue! In Korean, \"saja\" can mean lion, so the band uses a lion as its {logo|a picture or sign that stands for a team or company}. But it also sounds like \"jeoseung saja\". Those are spirits from old Korean stories who lead people to the {afterlife|the place some stories say people go after they die}. The movie hid the bad guys' secret in plain sight."]],
   wow:"Tiger-and-magpie paintings have their own name in Korean: \"hojakdo\". Now you know a word most grown-ups don't!",
   quiz:[
@@ -131,7 +131,7 @@ window.STORIES = [
    {q:"What does an inbetweener do?",a:["Draws the steps between the main poses","Sells snacks between movies","Picks the music"],page:2}]},
 
 { id:"toy", topic:"movies", emoji:"🤠", title:"The Day the Toys Woke Up", hook:"Woody was nearly a creepy puppet. Yikes!", tags:["computers"],
-  alt:"A drawing of a toy robot, a teddy bear and a toy car waking up at night",
+  alt:"A drawing of a movie artist's desk, with a lamp, a cowboy hat sketch and a toy rocket on the computer",
   pages:[
    ["Something brand new","In 1995, people sat down to watch a movie about toys. They had never seen anything like it. Every single thing was made on a computer: the toys, the bed, even the leaves on the trees. Toy Story was the first {feature film|a full-length movie, not a short one} ever made that way. The company behind it was called Pixar."],
    ["Meet the lamp","Pixar had started small. In 1986 it made a very short movie about a desk lamp and a ball. The lamp had no face and no words, but it still seemed happy or sad! That taught the team something big. A {story|what happens, and how it makes you feel} needs feelings, not just clever computers. That lamp still hops across the screen before each Pixar movie."],
