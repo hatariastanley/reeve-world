@@ -131,7 +131,7 @@ setInterval(() => {
 }, 500);
 
 const richText = t => t.split(/(\{[^}]+\})/).map(p => { const m = /^\{([^|]+)\|(.+)\}$/.exec(p); return m ? `<button class="word" data-do="word" data-w="${esc(m[1])}" data-m="${esc(m[2])}">${esc(m[1])}</button>` : esc(p); }).join("");
-const photo = s => `<figure class="photo"><button data-do="zoom" aria-label="Make the picture bigger"><img src="img/${s.id}.jpg" alt="${esc(s.alt)}"></button><figcaption>Photo: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}. Tap to make it bigger.</figcaption></figure>`;
+const photo = s => `<figure class="photo"><button data-do="zoom" aria-label="Make the picture bigger"><img src="img/${s.id}.jpg" alt="${esc(s.alt)}"></button><figcaption>${C[s.id].art ? "Drawn for this site" : `Photo: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}`}. Tap to make it bigger.</figcaption></figure>`;
 const topBar = (n, total, label) => `<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Back to all stories">✕</button><div class="bar" role="img" aria-label="${label}">${Array.from({ length: total }, (_, i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div></div>`;
 
 function pageView() {

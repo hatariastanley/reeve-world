@@ -1,19 +1,16 @@
 window.CREDITS = {
  "kpdh": {
-  "by": "Unknown artist",
-  "lic": "Public domain"
+  "art": true
  },
  "trainee": {
-  "by": "Kristina Cortez",
-  "lic": "CC BY-SA 2.0"
+  "by": "I DARE U JK",
+  "lic": "CC BY 3.0"
  },
- "bear": {
-  "by": "Guérin Nicolas (messages)",
-  "lic": "CC BY-SA 3.0"
+ "golden": {
+  "art": true
  },
- "magpie": {
-  "by": "Yoo Chung",
-  "lic": "CC BY-SA 2.5"
+ "sticks": {
+  "art": true
  },
  "ghost": {
   "by": "FreeMediaKid!",
@@ -36,12 +33,10 @@ window.CREDITS = {
   "lic": "Public domain"
  },
  "twos": {
-  "by": "Simon Ritter von Stampfer",
-  "lic": "Public domain"
+  "art": true
  },
  "toy": {
-  "by": "Achanhk",
-  "lic": "CC BY-SA 4.0"
+  "art": true
  },
  "carsfilm": {
   "by": "Ssu",
@@ -64,8 +59,8 @@ window.CREDITS = {
   "lic": "Public domain"
  },
  "stones": {
-  "by": "Lgcharlot",
-  "lic": "CC BY-SA 4.0"
+  "by": "National Park Service / Kurt Moses",
+  "lic": "Public domain"
  },
  "anti": {
   "by": "Logg Tandy",
@@ -75,8 +70,8 @@ window.CREDITS = {
   "by": "Hans Hillewaert",
   "lic": "CC BY-SA 4.0"
  },
- "anning": {
-  "by": "Credited to 'Mr. Grey' in Crispin Tickell's book 'Mary Anning of Lyme Regis' (1996)",
+ "mona": {
+  "by": "Leonardo da Vinci",
   "lic": "Public domain"
  }
 };

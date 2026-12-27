@@ -1,56 +1,56 @@
 // Text markup: {word|kid-friendly meaning}. In every quiz question the first answer is the correct one; the app shuffles them.
 window.STORIES = [
 { id:"kpdh", topic:"kpop", emoji:"🐯", title:"The Secret Behind the Blue Tiger", hook:"The silly tiger in KPop Demon Hunters is hundreds of years old. Sort of!", tags:["movies","mystery"],
-  alt:"An old Korean painting of a tiger and a magpie",
+  alt:"A drawing of a silly blue tiger and a magpie on a concert stage",
   pages:[
    ["Singers by day, hunters by night","In the movie KPop Demon Hunters, Rumi, Mira and Zoey are the stars of a band called HUNTR/X. They sing to huge crowds. They also fight demons! The movie came out in June 2025, and it became the most-watched movie Netflix had ever made. But some of its best ideas are very, very old."],
    ["A tiger with a funny face","Remember the big blue tiger with the goofy grin? The movie makers call him Derpy. He looks like the tigers in {minhwa|a kind of Korean folk art, painted for ordinary people} (say: min-hwa). These are old Korean paintings that people hung in their homes. The artists often gave their tigers round eyes and silly smiles."],
-   ["Why is there a bird?","Look at the picture on this story. See the bird? It is a {magpie|a clever black-and-white bird with a long tail}. Old Korean paintings often show a tiger and a magpie together. The tiger could stand for powerful, bossy people. The clever little bird was not scared of him at all. It was a sneaky way to make fun of the bosses!"],
+   ["Why is there a bird?","Look at our drawing for this story. See the bird? It is a {magpie|a clever black-and-white bird with a long tail}. Old Korean paintings often show a tiger and a magpie together. The tiger could stand for powerful, bossy people. The clever little bird was not scared of him at all. It was a sneaky way to make fun of the bosses!"],
    ["A clue hidden in a name","The rival band is called the Saja Boys. That name is a clue! In Korean, \"saja\" can mean lion, so the band uses a lion as its {logo|a picture or sign that stands for a team or company}. But it also sounds like \"jeoseung saja\". Those are spirits from old Korean stories who lead people to the {afterlife|the place some stories say people go after they die}. The movie hid the bad guys' secret in plain sight."]],
-  wow:"The song \"Golden\" went to number 1 in the United States, even though the band singing it is made up!",
+  wow:"Tiger-and-magpie paintings have their own name in Korean: \"hojakdo\". Now you know a word most grown-ups don't!",
   quiz:[
    {q:"Where did the idea for the goofy tiger come from?",a:["Old Korean paintings","A tiger at a zoo","A video game"],page:1},
    {q:"In the old paintings, why was the magpie a funny friend for the tiger?",a:["The small bird wasn't scared of the bossy tiger","The bird was teaching the tiger to fly","The bird was the tiger's baby"],page:2},
    {q:"Why is \"Saja Boys\" a sneaky name?",a:["It means lion, but also hints at spirits","It is the word for singers spelled backwards","It is the name of a real Korean city"],page:3}]},
 
-{ id:"trainee", topic:"kpop", emoji:"🎤", title:"How to Become a K-pop Star", hook:"Before the lights and the screaming fans comes a very long school day.", tags:["music"],
-  alt:"Fans and lights at a K-pop concert",
+{ id:"trainee", topic:"kpop", emoji:"🎤", title:"How to Become a K-pop Star", hook:"Before the big stages and screaming fans, stars train like secret athletes.", tags:["music"],
+  alt:"The K-pop band BTS on stage in white outfits",
   pages:[
    ["First, the big test","K-pop is pop music from South Korea. Most K-pop stars do not just start a band with their friends. First they go to an {audition|a try-out where you show what you can do}. They sing or dance in front of judges from a music company. Sometimes a company even spots someone walking down the street and asks them to try!"],
    ["Hello, trainee!","If the company says yes, you are not a star yet. You are a {trainee|a person who is learning how to do a job}. Trainees practice singing and dancing for hours. Many learn new languages too, so they can talk to fans all over the world. This can take years. And not every trainee gets to join a band."],
    ["Moving like one person","K-pop dancers are famous for moving at exactly the same time. The steps are called {choreography|the planned steps of a dance} (say: kor-ee-OG-ra-fee). Dancers often practice in a room with a wall of mirrors. That way, each one can check: is my arm as high as everyone else's? Then they do it again. And again!"],
    ["The comeback that isn't","The first time a band performs for everyone is called its {debut|the very first time someone performs for the public} (say: day-BYOO). After that, each time they bring out new music, fans call it a \"comeback\". That is a bit funny, because the band may never have gone away! Fans cheer and wave glowing lightsticks. Many bands have their very own lightstick design."]],
-  wow:"At big shows, some lightsticks can link up and change color together, so the whole crowd becomes a light show.",
+  wow:"Many trainees are still in school. They go to class in the day and to dance practice afterward!",
   quiz:[
    {q:"What does a trainee do?",a:["Practices for years, hoping to join a band","Sells tickets at the concert","Drives the band from city to city"],page:1},
    {q:"Why is a mirror wall useful for dancers?",a:["They can check that their moves match","It lets fans watch from outside","It shows the song lyrics on the glass"],page:2},
    {q:"What is a K-pop \"comeback\"?",a:["When a band brings out new music","When a band comes home from a trip","When a band says sorry to its fans"],page:3}]},
 
-{ id:"bear", topic:"kpop", emoji:"🐻", title:"The Bear, the Tiger and the Garlic Dare", hook:"Could you eat just garlic and bitter leaves for 100 days? One animal said yes.", tags:["legend","mystery"],
-  alt:"An Asian black bear",
+{ id:"golden", topic:"kpop", emoji:"🏆", title:"The Made-Up Band That Beat Real Stars", hook:"HUNTR/X only exists in a movie. So how did their song get to number 1 in real life?", tags:["music","movies"],
+  alt:"A drawing of a gold number 1 trophy on a concert stage",
   pages:[
-   ["A very old story","KPop Demon Hunters is packed with Korean legends. Here is one of Korea's oldest. A {legend|a very old story that people tell again and again} is not a science fact. But it has been told for hundreds and hundreds of years. It begins with a tiger, a bear, and one big wish."],
-   ["The strangest dare ever","The tiger and the bear both wanted to become human. So they asked Hwanung, the son of the lord of heaven. He gave them garlic and a bitter plant called {mugwort|a wild plant with a strong, bitter taste}. \"Eat only this,\" he told them. \"And stay out of the sunlight for 100 days.\" So the two animals went into a dark cave."],
-   ["Who gave up?","Day after day, there was nothing but garlic and mugwort. No sun. No snacks. After about 20 days, the tiger had had enough. It ran out of the cave! But the bear stayed. The bear was {patient|able to wait calmly without giving up}. It kept going, even when it was boring and hard."],
-   ["The bear's big prize","The bear's wish came true, and she became a woman. Later she had a son named Dangun. The legend says Dangun started the very first Korean kingdom. Today, South Korea has a holiday on October 3 to remember that story. So one of Korea's greatest legends has a hero who won, not by fighting, but by not giving up."]],
-  wow:"In the legend, Dangun is the grandson of the lord of heaven AND the son of a bear. What a family tree!",
+   ["A band that isn't real","Rumi, Mira and Zoey sing in a band called HUNTR/X. You can't meet them. They are {characters|made-up people in a story} in the movie KPop Demon Hunters! But in the summer of 2025, their song \"Golden\" was playing in cars, shops and kitchens all over the world. How can a band that isn't real have a real hit?"],
+   ["The secret singers","Here is the trick. Each character had a real person singing for her. EJAE sang for Rumi. Audrey Nuna sang for Mira. REI AMI sang for Zoey. EJAE even helped write \"Golden\". When she was young, she spent years training to be a K-pop star, but she never got to join a band. Now millions of people know her voice."],
+   ["Up, up, up the chart","Every week, a list called a {chart|a list that shows which songs are the most popular} shows the biggest songs in the United States. Real stars from everywhere want the top spot. In August 2025, \"Golden\" got there. Number 1! It stayed at the top for eight weeks. No girl band from K-pop, real or made-up, had ever reached number 1 on that list before."],
+   ["Even the bad guys had hits","It wasn't just one song. At one point, four songs from the movie were in the top 10 at the same time. No movie {soundtrack|all the music from a movie} had ever done that! Two of them, \"Soda Pop\" and \"Your Idol\", were sung by the Saja Boys. That's right. The demons had hit songs too."]],
+  wow:"The three real singers have performed \"Golden\" together live on TV, so HUNTR/X did come to life after all!",
   quiz:[
-   {q:"What did the animals have to do?",a:["Eat garlic and mugwort and stay out of the sun","Race each other up a tall mountain","Find a treasure hidden in the sea"],page:1},
-   {q:"Why didn't the tiger get its wish?",a:["It gave up too soon","It ate the bear's food","It got lost in the cave"],page:2},
-   {q:"What helped the bear win?",a:["Being patient","Being the strongest","Being the fastest"],page:3}]},
+   {q:"How could a made-up band have a real hit song?",a:["Real people sang for the characters","A computer made all the voices","The characters were real singers in costumes"],page:1},
+   {q:"What had EJAE done when she was young?",a:["Trained for years to be a K-pop star","Drawn cartoons for movies","Won a big dance contest"],page:1},
+   {q:"What had no movie soundtrack done before?",a:["Had four songs in the top 10 at once","Had a song sung in Korean","Had a song played on the radio"],page:3}]},
 
-{ id:"magpie", topic:"kpop", emoji:"🌌", title:"The Bridge Made of Birds", hook:"Two friends of the stars, one giant river of light, and thousands of brave birds.", tags:["legend","space"],
-  alt:"A black, white and blue magpie",
+{ id:"sticks", topic:"kpop", emoji:"✨", title:"The Secret of the Glowing Lightsticks", hook:"Thousands of fans. One giant light show. Who is pressing the button?", tags:["music","science","computers"],
+  alt:"A drawing of K-pop fans holding up glowing lightsticks at a concert",
   pages:[
-   ["Two people, one sky river","Go outside on a very dark night and you might see a pale, milky stripe across the sky. It is the {Milky Way|the huge group of stars that our Sun belongs to}. In an old story told in Korea, that stripe is a river. On one side lived Gyeonwoo, who looked after cows. On the other lived Jiknyeo, who made beautiful cloth."],
-   ["Too in love to work","The two got married, and they were so happy that they forgot to do their jobs. The cows wandered off. No cloth was made. The king of heaven was angry! He sent them to {opposite|on the other side, facing across} sides of the sky river. They could meet only one day each year. But there was no bridge."],
-   ["Here come the birds","The magpies and crows felt sorry for them. So thousands of birds flew up into the sky. They lined up wing to wing and made a living bridge. The two walked across on the birds' backs and heads, and at last they could meet. The story even says the birds' heads went bald from all that stepping!"],
-   ["The day of happy rain","In Korea this day is called Chilseok (say: chil-suk). It falls on the seventh day of the seventh month in the old {lunar calendar|a calendar that follows the Moon}. It often rains around then. The story says the raindrops are the couple's tears. So next time you see a magpie, look closely. Has it been building a bridge?"]],
-  wow:"The two people in this story are also real stars! We call them Altair and Vega, and you can see them on summer nights.",
+   ["An ocean of lights","The room goes dark. The band runs on stage. Then the whole crowd lights up! At a K-pop concert, fans wave glowing {lightsticks|lights on a handle that fans hold up at a concert}. First they are all pink. Then, in one second, they all turn blue. Nobody shouted \"Now!\" So how did everyone do it together?"],
+   ["Every band has its own","Many K-pop bands have their very own lightstick. In 2006, a band called BIGBANG brought out one with a yellow crown on top. Then other bands wanted one too. BTS fans have a round one with a funny name: the ARMY Bomb. It isn't a real bomb! ARMY is the name for BTS fans. Fans can spot each other just by looking at their sticks."],
+   ["The hidden trick","Inside many new lightsticks there is a tiny computer and a {radio receiver|a part that picks up signals sent through the air}. Before some shows, fans link their stick to a phone app and type in their seat number. Now the stick knows where it is sitting! During the show, the light crew sends out secret signals. The sticks hear them and change color."],
+   ["You are a pixel!","A TV picture is made of tiny colored dots called {pixels|the tiny dots that make up a picture on a screen}. At a concert, each lightstick can be like one dot. The crew can make waves, stripes, or a rainbow that zooms around the room. From high up, the crowd looks like one giant screen. And every fan is part of the picture."]],
+  wow:"The Korean nickname for a lightstick is \"eungwonbong\". It means cheering stick!",
   quiz:[
-   {q:"In the story, what is the Milky Way?",a:["A river in the sky","A road for cows","A long piece of cloth"],page:0},
-   {q:"Why were the two kept apart?",a:["They stopped doing their jobs","They had a big fight","They broke the bridge"],page:1},
-   {q:"How did the birds help?",a:["They made a bridge with their bodies","They carried letters back and forth","They scared the king away"],page:2}]},
+   {q:"Who changes the colors during the show?",a:["The light crew, with secret signals","Each fan, by pressing a button in time","The singers, by clapping their hands"],page:2},
+   {q:"Why do some fans type in their seat number?",a:["So the stick knows where it is in the crowd","So they can order snacks to their seat","So the band can wave to them"],page:2},
+   {q:"How is a crowd like a TV screen?",a:["Each lightstick is like one tiny dot of the picture","Everyone holds up a phone","It is flat and made of glass"],page:3}]},
 
 { id:"ghost", topic:"games", emoji:"👻", title:"Race Against Your Own Ghost", hook:"It looks like you. It drives like you. And you can drive right through it!", tags:["cars","mystery"],
   alt:"A steering wheel set up for a racing game",
@@ -117,21 +117,21 @@ window.STORIES = [
    {q:"What did Lillian do?",a:["She thought of the name Mickey","She drew the first cartoon","She played Mickey's voice"],page:2},
    {q:"Why did Steamboat Willie amaze people?",a:["The sounds matched the pictures","It was in bright colors","It was three hours long"],page:2}]},
 
-{ id:"twos", topic:"movies", emoji:"✏️", title:"The Trick That Makes Drawings Move", hook:"Cartoons don't really move. Your brain is being fooled!", tags:["science","art"],
-  alt:"An old spinning picture disc that makes drawings seem to move",
+{ id:"twos", topic:"movies", emoji:"✏️", title:"The Trick That Makes Drawings Move", hook:"Nothing in a Disney cartoon really moves. Your brain is being fooled!", tags:["science","art"],
+  alt:"A drawing of four sticky notes that show a jump, one step at a time",
   pages:[
    ["It's all a trick","Here is a secret: nothing in a cartoon is moving. You are looking at lots of still pictures, one after another. They change so fast that your brain joins them up. A movie usually shows 24 pictures every second. Each picture is called a {frame|one still picture in a movie}. Blink, and you have missed a few!"],
    ["The clever shortcut","So does an artist have to make 24 drawings for each second? That would take forever! Many artists use a shortcut. They make 12 drawings and show each one for two frames. It is called drawing \"on twos\". It still looks smooth to your eyes. For very fast moves, they may go back to 24."],
    ["Big poses first","In old Disney movies, a top artist drew the most important moments first. These are called key poses. Think of a jump: crouch, fly, land! Then another artist, called an {inbetweener|an artist who draws the pictures between the main ones}, drew all the steps in the middle. It was real teamwork, and it took thousands of drawings."],
    ["Try it yourself","You can do this today. Take a small pad of sticky notes. On the last page, draw a ball. On the next page up, draw it again, just a tiny bit higher. Keep going for 12 pages. Now flip them with your thumb. The ball jumps! You just did {animation|making pictures look like they are moving}."]],
-  wow:"The spinning disc in the picture is a toy from the 1800s. People were watching moving drawings before movies were invented!",
+  wow:"In the 1800s, kids had spinning discs that made drawings seem to move. That was before movies were invented!",
   quiz:[
    {q:"Why do cartoons look like they are moving?",a:["Your brain joins up fast still pictures","The paper is shaking","There are tiny motors in the screen"],page:0},
    {q:"What does drawing \"on twos\" mean?",a:["Each drawing is shown for two frames","Two artists share one pencil","Each movie is made twice"],page:1},
    {q:"What does an inbetweener do?",a:["Draws the steps between the main poses","Sells snacks between movies","Picks the music"],page:2}]},
 
 { id:"toy", topic:"movies", emoji:"🤠", title:"The Day the Toys Woke Up", hook:"Woody was nearly a creepy puppet. Yikes!", tags:["computers"],
-  alt:"A giant model of Pixar's lamp and ball",
+  alt:"A drawing of a toy robot, a teddy bear and a toy car waking up at night",
   pages:[
    ["Something brand new","In 1995, people sat down to watch a movie about toys. They had never seen anything like it. Every single thing was made on a computer: the toys, the bed, even the leaves on the trees. Toy Story was the first {feature film|a full-length movie, not a short one} ever made that way. The company behind it was called Pixar."],
    ["Meet the lamp","Pixar had started small. In 1986 it made a very short movie about a desk lamp and a ball. The lamp had no face and no words, but it still seemed happy or sad! That taught the team something big. A {story|what happens, and how it makes you feel} needs feelings, not just clever computers. That lamp still hops across the screen before each Pixar movie."],
@@ -247,16 +247,16 @@ window.STORIES = [
    {q:"What did Champollion find out about the pictures?",a:["Some of them stood for sounds","They were only for decoration","They were drawn by children"],page:3},
    {q:"What was drawn around the names of kings and queens?",a:["An oval shape","A star","A crown of leaves"],page:2}]},
 
-{ id:"anning", topic:"mystery", emoji:"🦴", title:"The Girl Who Found Sea Monsters", hook:"She was 12. Her helper was a dog. Her discovery was HUGE.", tags:["science","history"],
-  alt:"A painting of Mary Anning with her dog by the sea",
+{ id:"mona", topic:"mystery", emoji:"🖼️", title:"The Day the Mona Lisa Vanished", hook:"A famous painting was gone from the wall. And for a whole day, nobody noticed!", tags:["art","history"],
+  alt:"The Mona Lisa, a painting of a woman with a small smile",
   pages:[
-   ["Clues in the cliffs","Mary Anning lived by the sea in England about 200 years ago. Her family was poor, so she looked for strange stones on the beach and sold them. Some were curly like snails. Others were pointy. These were {fossils|parts or marks of living things from long ago, turned to stone}. After storms, bits of the cliff fell down, and new ones popped out."],
-   ["A monster's head","In 1811, Mary's brother Joseph found a giant skull with big eyes and lots of teeth. Mary was 12. She kept looking, and months later she found the rest of it! It was about 17 feet long. That is longer than a car. People thought it was a crocodile. It was really an {ichthyosaur|a reptile that lived in the sea long ago} (say: IK-thee-oh-sor)."],
-   ["Detective dog","Mary went out in the cold and the wet, often with her little black-and-white dog, Tray. It was risky work, because the cliffs could fall. She taught herself science by reading. Later she found the first whole skeleton of a {plesiosaur|a sea reptile with a very long neck} (say: PLEE-zee-oh-sor). It was so odd that some people said it had to be a fake. It was real!"],
-   ["The credit she earned","Famous scientists came to buy Mary's fossils and ask her questions. But they did not always say who found them. And because she was a woman, she could not join their science club in London. That was not fair. Today everyone knows her name. She helped show that amazing animals once lived on Earth, and then died out."]],
-  wow:"Mary also helped work out that some odd stones were really fossil poop! From it, scientists can tell what the animal had for dinner.",
+   ["The empty wall","It is August 1911, in Paris, France. An artist walks into a huge museum called the Louvre (say: LOO-vruh). He wants to paint near the Mona Lisa. But there is only an empty space on the wall! The guards aren't worried. They think someone took it away to get its photo taken. They are wrong. It has been {stolen|taken by someone who had no right to it}!"],
+   ["Who are the suspects?","The museum shut for a week while police looked for clues. They found the empty frame on some stairs. But where was the painting? The police had many {suspects|people who might have done the crime}. They even asked questions about a famous artist, Pablo Picasso! But he didn't take it. For two years, nobody could solve the case."],
+   ["So close!","The real thief was a man named Vincenzo Peruggia. He had worked at the museum before. He wore a white coat, just like the workers there, so nobody looked at him twice. The painting was hidden in his small room in Paris. Police even came to talk to him there! They didn't find it, and they went away again."],
+   ["Case closed","In 1913, the thief made a big mistake. He tried to sell the painting to an art dealer in Italy. The dealer asked an {expert|someone who knows a lot about one thing} to check it. It was the real Mona Lisa! They called the police, and the thief was caught. The painting went back to Paris. Now it hangs behind special strong glass."]],
+  wow:"While the painting was missing, crowds of people came to the museum just to stare at the empty wall!",
   quiz:[
-   {q:"Why did Mary look for fossils after a storm?",a:["Bits of the cliff fell and showed new ones","The beach was warmer then","The sea monsters came out to play"],page:0},
-   {q:"What did people first think the ichthyosaur was?",a:["A crocodile","A whale","A dragon"],page:1},
-   {q:"What was not fair for Mary?",a:["She was not let into the science club","She was not allowed to walk on the beach","She was not allowed to sell her fossils"],page:3}]}
+   {q:"Why weren't the guards worried at first?",a:["They thought it was having its photo taken","They thought it was being cleaned at home","They had hidden it themselves"],page:0},
+   {q:"How did the thief blend in at the museum?",a:["He wore a white coat like the workers","He dressed up as a police officer","He came late at night with a mask on"],page:2},
+   {q:"How was the thief caught?",a:["He tried to sell the painting","He left his name on the frame","A guard saw him on the stairs"],page:3}]}
 ];
