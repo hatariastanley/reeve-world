@@ -15,7 +15,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const mins = s => s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`;
 
 /* ---------- saved on this device only ---------- */
-const fresh = () => ({ likes: null, hist: [], ratings: {} });
+const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, races: {}, escaped: [] });
 let db = fresh();
 try { db = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* private mode or damaged data: start fresh */ }
 delete db.code; delete db.outbox;
@@ -50,9 +50,9 @@ function picks(n, skip) {
 }
 
 /* ---------- views ---------- */
-let filter = "all", run = null;
+let filter = "all", run = null, stopRace = null, room = null;
 function show(html, focus = true) {
-  stopVoice(); app.innerHTML = html; window.scrollTo(0, 0);
+  stopVoice(); stopRace?.(); stopRace = room = null; app.innerHTML = html; window.scrollTo(0, 0);
   if (focus) { const h = app.querySelector("h1,h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 }
 let toastT;
@@ -73,16 +73,67 @@ function likesView() {
   likesView.done = () => { db.likes = [...chosen]; save(); goHome(); };
   draw();
 }
+// Rushing through a story does not count, so the games stay a reward for reading.
+const readToday = () => db.hist.some(h => h.level !== "no" && new Date(h.at).toDateString() === new Date().toDateString());
+const locked = () => db.lock && !readToday();
+const APPS = {
+  stories: ["📚", "Stories", "Dinos, cars, space and more"], bible: ["📖", "Bible Stories", "Brave heroes and big promises"], geo: ["🌍", "Around the World", "26 countries to explore"],
+  race: ["🏎️", "Turbo Racer", "Three wild race tracks"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
+};
+const GATED = ["race", "escape"];
+const appRow = k => { const [e, n, d] = APPS[k], shut = GATED.includes(k) && locked(); return `<button class="app" data-do="app" data-id="${k}"><span class="icon i-${k}" aria-hidden="true">${e}</span><span class="app-text"><b>${n}</b><span>${d}</span></span><span class="get${shut ? " shut" : ""}">${shut ? "🔒 LOCKED" : "OPEN"}</span></button>`; };
+const shelf = (title, keys) => `<section><h2>${title}</h2><div class="shelf">${keys.map(appRow).join("")}</div></section>`;
 function home() {
   run = null;
   if (db.likes === null) return likesView();
+  const { s, why } = picks(2)[0];
   show(`<div class="top"><h1 class="logo">Reeve's World</h1></div><div class="checker"></div>
-    <section style="margin-top:0"><h2>⚡ Picked for you</h2><div class="grid">${picks(3).map(p => card(p.s, p.why)).join("")}</div></section>
-    <section><h2>🚪 Special places</h2><div class="doors">${Object.entries(SPACES).map(([k, [e, n, d]]) => `<button class="door ${k}" data-do="space" data-id="${k}"><span class="big-e" aria-hidden="true">${e}</span><span><b>${n}</b>${d}</span></button>`).join("")}</div></section>
-    ${stickers(S, "Sticker book")}
-    <section><h2>All stories</h2><div class="chips" id="filters"></div><div class="grid" id="all"></div></section>
+    ${db.lock ? `<p class="goal${readToday() ? " won" : ""}">${readToday() ? "🔓 <b>Games are open for today!</b> Great reading." : "🔒 <b>Read one story and do its quiz</b> to open the games today."}</p>` : ""}
+    <button class="feature ${s.topic}" data-do="open" data-id="${s.id}"><img src="img/${s.id}.jpg" alt=""><span class="feature-text"><small>TODAY'S STORY</small><b>${s.emoji} ${esc(s.title)}</b><span>${esc(why)}</span></span><span class="get">READ</span></button>
+    <div class="shelves">${shelf("Read and explore", ["stories", "bible", "geo"])}${shelf("Games", ["race", "escape", "capitals"])}</div>${shelf("My stuff", ["stickers"])}
     <footer><button class="btn ghost small" data-do="likes">💜 Change what I like</button><button class="btn ghost small" data-do="grown">🔒 Grown-ups</button></footer>`);
+}
+function openApp(k) {
+  if (GATED.includes(k) && locked()) { openSheet(`<h2>🔒 Read first, then play!</h2><p>Read one story and finish its quiz. Then the games open for the rest of the day.</p><p>Take your time. Zooming through the pages doesn't count!</p><button class="btn" data-do="goRead">📚 Pick a story</button>`, "Not now"); return; }
+  if (k === "capitals") return startGame();
+  enter("space", k); spaceView(k);
+}
+const backBar = `<div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div>`;
+function storiesView() {
+  show(`${backBar}<h1 class="logo space-logo">📚 Stories</h1><div class="checker"></div>
+    <section style="margin-top:0"><h2>⚡ Picked for you</h2><div class="grid">${picks(3).map(p => card(p.s, p.why)).join("")}</div></section>
+    <section><h2>All stories</h2><div class="chips" id="filters"></div><div class="grid" id="all"></div></section>`);
   drawAll();
+}
+const stickersView = () => show(`${backBar}<h1 class="logo space-logo">🌟 Sticker Book</h1><div class="checker"></div>${stickers(S, "Stories")}${stickers(inSpace("bible"), "Bible stories")}${stickers(inSpace("geo"), "Countries")}`);
+
+/* ---------- racing ---------- */
+let paint = "red", sound = true;
+function raceMenu() {
+  show(`${backBar}<h1 class="logo space-logo">🏎️ Turbo Racer</h1><div class="checker"></div><p class="sub">Grab 8 stars to fill your turbo. Watch out for cones!</p>
+    <h2>Pick your car color</h2><div class="chips paints">${Object.entries(RACE.PAINT).map(([k, c]) => `<button class="chip" style="--c:${c}" data-do="paint" data-id="${k}" aria-pressed="${k === paint}">${k}</button>`).join("")}<button class="chip" data-do="sound" aria-pressed="${sound}">${sound ? "🔊 Sound on" : "🔇 Sound off"}</button></div>
+    <h2>Pick a track</h2><div class="doors">${Object.entries(RACE.TRACKS).map(([k, t]) => `<button class="door t-${k}" data-do="race" data-id="${k}"><span class="big-e" aria-hidden="true">${t.emoji}</span><span><b>${t.name}</b>${db.races[k] ? `Best time: ${db.races[k]} seconds` : "No time yet. Set a record!"}</span></button>`).join("")}</div>`);
+}
+function startRace(track) {
+  enter("play", "race"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Quit race">✕</button><h1 class="mini">${RACE.TRACKS[track].name}</h1></div><div id="stage"></div>`, false);
+  stopRace = RACE.start(document.getElementById("stage"), { track, paint, sound, done: r => {
+    const best = db.races[r.track], record = !best || r.time < best; if (record) { db.races[r.track] = r.time; save(); }
+    const place = ["1st", "2nd", "3rd", "4th", "5th", "6th"][r.place - 1];
+    show(`<article class="page end"><div class="big" aria-hidden="true">${r.place === 1 ? "🏆" : r.place < 4 ? "🏅" : "🏁"}</div><h1>${r.place === 1 ? "You won the race!" : "You finished!"}</h1><p class="score">${place}</p><p>Time: <b>${r.time} seconds</b>. Stars: <b>${r.stars}</b></p><p>${record ? "⚡ <b>New best time!</b>" : `Your best time is ${best} seconds.`}</p>${r.place > 1 ? "<p>Tip: save your turbo for a straight road.</p>" : ""}</article>
+      <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
+  } });
+}
+/* ---------- escape rooms ---------- */
+function escapeMenu() {
+  show(`${backBar}<h1 class="logo space-logo">🗝️ Escape Rooms</h1><div class="checker"></div><p class="sub">Search the room, solve the puzzles and get out!</p><div class="doors">${Object.entries(ESCAPE.ROOMS).map(([k, r]) => `<button class="door" style="--c:${r.color}" data-do="room" data-id="${k}"><span class="big-e" aria-hidden="true">${r.emoji}</span><span><b>${esc(r.name)}</b>${db.escaped.includes(k) ? "✓ You escaped! Play again?" : "Can you get out?"}</span></button>`).join("")}</div>`);
+}
+function startRoom(id) {
+  const r = ESCAPE.ROOMS[id];
+  enter("play", "escape"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Leave the room">✕</button><h1 class="mini">${esc(r.name)}</h1><button class="btn ghost small" data-do="hint">💡 Hint</button></div><div id="stage"></div>`, false);
+  room = ESCAPE.start(document.getElementById("stage"), id, ({ hints }) => {
+    if (!db.escaped.includes(id)) { db.escaped.push(id); save(); }
+    show(`<article class="page end"><div class="big" aria-hidden="true">🎉</div><h1>You escaped!</h1><p>${esc(r.win)}</p><p><b>${hints ? `Hints used: ${hints}` : "You used no hints. Super detective!"}</b></p></article><footer><button class="btn" data-do="exit">🗝️ More rooms</button></footer>`);
+  });
 }
 function stickers(list, title) {
   return `<section><h2>${title}: ${list.filter(s => finished(s.id)).length} of ${list.length}</h2><p class="sub">Finish a story to win its sticker.</p><ul class="stickers">${list.map(s => finished(s.id) ? `<li class="${s.topic}" title="${esc(s.title)}"><span role="img" aria-label="${esc(s.title)}">${s.emoji}</span></li>` : `<li class="no" aria-label="Sticker not won yet">?</li>`).join("")}</ul></section>`;
@@ -96,6 +147,7 @@ function drawAll() {
 const inSpace = t => ALL.filter(s => s.topic === t);
 function spaceView(t) {
   run = null;
+  const own = { stories: storiesView, stickers: stickersView, race: raceMenu, escape: escapeMenu }[t]; if (own) return own();
   const [e, n, d] = SPACES[t], list = inSpace(t);
   const groups = t === "geo" ? [...new Set(list.map(s => G[s.id].continent))].map(c => [c, list.filter(s => G[s.id].continent === c)]) : [["", list]];
   show(`<div class="${t}"><div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div><h1 class="logo space-logo">${e} ${n}</h1><div class="checker"></div><p class="sub">${d}</p>
@@ -109,7 +161,7 @@ function startGame() { enter("game"); run = null; game = { list: shuffle(inSpace
 function gameView() {
   const { list, n, right } = game;
   if (n === list.length) return show(`<div class="geo"><article class="page end"><div class="big" aria-hidden="true">${right > 3 ? "🏆" : "🌍"}</div><h1>Capital city game</h1><p class="score">${right} / ${n}</p><p>${right === n ? "Perfect! You are a world champion!" : right > 2 ? "Great job, explorer!" : "Good try! Visit some countries and play again."}</p></article>
-    <footer><button class="btn" data-do="game">Play again</button><button class="btn plain" data-do="exit">🌍 All countries</button></footer></div>`);
+    <footer><button class="btn" data-do="game">Play again</button><button class="btn plain" data-do="exit">${history.state?.space === "geo" ? "🌍 All countries" : "🏠 Home"}</button></footer></div>`);
   const s = list[n], g = G[s.id], wrong = shuffle(inSpace("geo").filter(x => x !== s)).slice(0, 2).map(x => G[x.id].capital);
   show(`<div class="geo">${topBar(n, list.length, `Question ${n + 1} of ${list.length}`)}<article class="page" style="margin-top:16px"><p class="name">Question ${n + 1} of ${list.length}</p><img class="flag huge" src="flags/${g.iso}.svg" alt="Flag of ${esc(g.country)}"><h1>What is the capital of ${esc(g.country)}?</h1>
     <div class="opts">${shuffle([g.capital, ...wrong]).map(a => `<button class="opt" data-do="guess" data-a="${esc(a)}">${esc(a)}</button>`).join("")}</div><div id="note" aria-live="polite"></div></article></div>`);
@@ -125,7 +177,7 @@ function guess(b) {
 /* ---------- reading ---------- */
 function enter(view, space) {
   const at = history.state?.inside;
-  if (!at || (at === "space" && view !== "space")) history.pushState({ inside: view, space }, "");
+  if (!at || (at === "space" && view !== "space")) history.pushState({ inside: view, space: space || history.state?.space }, "");
 }
 function openStory(id) {
   const s = byId(id); if (!s) return;
@@ -163,7 +215,7 @@ function voice(btn) {
   u.onerror = () => { if (no !== voiceNo) return; voiceOn = false; btn.textContent = "🔊 Read to me"; toast("Reading aloud isn't working on this device."); };
   voiceOn = true; btn.textContent = "⏹ Stop"; speechSynthesis.speak(u);
 }
-function openSheet(html) { sheet.innerHTML = html + `<button class="btn small" data-do="close">OK</button>`; sheet.showModal(); }
+function openSheet(html, ok = "OK") { sheet.innerHTML = html + `<button class="btn small" data-do="close">${ok}</button>`; sheet.showModal(); }
 
 /* ---------- quiz ---------- */
 function quizView() {
@@ -203,14 +255,16 @@ function report(r) {
 const summary = h => [`Story: ${byId(h.id)?.title || h.id}`, `Reading check: ${h.text} (${mins(h.secs)})`,
   h.heard ? `Listened to ${h.heard} page${h.heard > 1 ? "s" : ""} read aloud` : "", h.missed.length ? `Missed at first: ${h.missed.join(" / ")}` : ""].filter(Boolean).join("\n");
 function endView() {
-  const again = finished(run.s.id), rated = db.ratings[run.s.id];
+  const again = finished(run.s.id), rated = db.ratings[run.s.id], was = locked(), from = history.state?.space;
   report(run);
+  const opened = was && !locked();
   const { s } = run, score = run.first.filter(Boolean).length;
   const cheer = ["Good try! Want to read it again and beat your score?", "Nice start! You learned something new.", "Great job! So close to perfect.", "Perfect score! You are a champion!"][score];
   show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>${again ? "You read it again!" : "You won a sticker!"}</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
     <p class="wow"><b>🤯 Wow fact:</b> ${esc(s.wow)}</p><p><b>How was this story?</b></p>
     <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="${k === rated}"${k === rated ? ` style="background:var(--lime)"` : ""}>${l}</button>`).join("")}</div></article>
-    <section id="more"></section><footer><button class="btn" data-do="exit">${SPACES[s.topic] ? `${SPACES[s.topic][0]} ${SPACES[s.topic][1]}` : "🏠 All stories"}</button></footer></div>`);
+    ${opened ? `<div class="goal won"><b>🔓 You opened the games for today!</b><div class="row"><button class="btn" data-do="play" data-id="race">🏎️ Race</button><button class="btn" data-do="play" data-id="escape">🗝️ Escape</button></div></div>` : was ? `<p class="goal">🔒 That was super fast! Read a story slowly, or press <b>Read to me</b>, to open the games.</p>` : ""}
+    <section id="more"></section><footer><button class="btn" data-do="exit">${APPS[from] ? `${APPS[from][0]} ${APPS[from][1]}` : "🏠 Home"}</button></footer></div>`);
   drawMore();
 }
 function nextUp() {
@@ -231,6 +285,7 @@ function grown() {
   show(`<div class="top"><h1 style="font-size:1.5rem">For grown-ups</h1><button class="btn ghost small" data-do="exit">✕ Close</button></div>
     <div class="panel"><h2>Reading log</h2>${db.hist.length ? `<ul class="log">${db.hist.slice(-40).reverse().map(h => `<li><b>${h.score}/${h.total} · ${esc(byId(h.id)?.title || h.id)}</b><small>${new Date(h.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small><small style="white-space:pre-line">${esc(summary(h).split("\n").slice(1).join("\n"))}</small></li>`).join("")}</ul>` : "<p>No stories finished yet.</p>"}
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
+    <div class="panel"><h2>Reading lock</h2><p>${db.lock ? "<b>On.</b> The racing game and escape rooms open after he reads one story and does its quiz. They lock again the next day. A rushed story doesn't count." : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
     <div class="panel"><h2>About</h2><p>Reading history stays on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
@@ -238,7 +293,11 @@ function grown() {
 let leaving = false;
 const goHome = () => { if (history.state?.inside) { leaving = true; history.back(); } else home(); };
 const actions = {
-  space: b => { enter("space", b.dataset.id); spaceView(b.dataset.id); }, game: startGame, guess, nextGuess: () => { game.n++; gameView(); },
+  app: b => openApp(b.dataset.id), goRead: () => { sheet.close(); openApp("stories"); },
+  play: b => { history.replaceState({ inside: "space", space: b.dataset.id }, ""); spaceView(b.dataset.id); },
+  paint: b => { paint = b.dataset.id; raceMenu(); app.querySelector(`[data-id="${paint}"]`).focus(); }, sound: () => { sound = !sound; raceMenu(); app.querySelector("[data-do=sound]").focus(); },
+  race: b => startRace(b.dataset.id), room: b => startRoom(b.dataset.id), hint: () => room?.hint(),
+  lock: () => { db.lock = !db.lock; save(); grown(); }, game: startGame, guess, nextGuess: () => { game.n++; gameView(); },
   open: b => openStory(b.dataset.id), exit: goHome,
   next: () => { if (run.page < run.s.pages.length - 1) { run.page++; pageView(); } else quizView(); },
   prev: () => { run.page--; pageView(); },
@@ -250,7 +309,7 @@ const actions = {
   likes: likesView, like: b => likesView.toggle(b.dataset.id), likesDone: () => likesView.done(),
   grown: gate,
   gateOk: () => { const g = document.getElementById("gate"), ok = g.value.trim() === g.dataset.ans; sheet.close(); ok ? grown() : toast("That's not it."); },
-  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes }; save(); grown(); } }
+  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes, lock: db.lock }; save(); grown(); } }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) actions[b.dataset.do]?.(b); });
 sheet.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gate") { e.preventDefault(); actions.gateOk(); } });
