@@ -45,7 +45,7 @@ window.STORIES = [
    ["The empty tank","Inky was an octopus. He lived at an {aquarium|a place where people can see sea animals} in New Zealand with another octopus called Blotchy. One morning in 2016, the workers came in and counted. One octopus. Only one! Blotchy was still there. Inky was gone. The top of the tank had been left open, just a little bit."],
    ["Follow the clues","Nobody saw what happened. But there was a trail of octopus tracks on the floor! The workers think Inky squeezed out of the gap at night. Then he slid across the floor to a drain. The pipe was only about six inches wide, and longer than ten cars parked in a row. At the other end was the sea!"],
    ["How did he fit?","An octopus has no bones at all. The only hard part of its body is its {beak|a hard, sharp mouth, like a parrot has}. So if the beak can fit through a hole, the rest can usually squish through as well. Imagine pouring yourself through a mail slot! That makes an octopus one of the best escape artists on Earth."],
-   ["One smart animal","Octopuses are clever too. They can solve {mazes|puzzles made of twisting paths} and open jars. One octopus even set a world record for opening jars! Inky was never found. We don't know where he went next. But the drain led to the ocean, so people like to think that he made it home."]],
+   ["One smart animal","Octopuses are clever too. They can solve {mazes|puzzles made of twisting paths} and open jars. One clever octopus in New Zealand opened a screw-top jar in less than a minute! Inky was never found. We don't know where he went next. But the drain led to the ocean, so people like to think that he made it home."]],
   wow:"An octopus has three hearts, and its blood is blue!",
   quiz:[
    {q:"What clue did Inky leave behind?",a:["Tracks across the floor","A broken window","Ink on the door handle"],page:1},
@@ -66,7 +66,7 @@ window.STORIES = [
    {q:"What did scientists learn about that place on Mars?",a:["It once had a lake","It is covered in grass","It is hotter than the Sun"],page:2}]},
 
 { id:"toilet", topic:"space", emoji:"🚽", title:"How Do Astronauts Poop in Space?", hook:"Everything floats in space. Yes. EVERYTHING.", tags:["space","science"],
-  alt:"An astronaut floating inside a space station",
+  alt:"A drawing of a surprised astronaut on a space toilet, with toilet paper and a poop floating around",
   pages:[
    ["The big question","Kids ask astronauts this all the time. It's a good question! On a space station, everything floats. Pencils float. Sandwiches float. People float. So think about using the toilet. On Earth, everything drops down into the water. In space, nothing drops. Uh-oh."],
    ["The toilet that sucks","A space toilet works like a {vacuum cleaner|a machine that sucks up dirt}. Air pulls everything down and away. For pee, there is a hose with a funnel. For poop, there is a small seat with a hole. Astronauts hold on with straps or bars for their feet, so they don't float off in the middle! It takes practice. They train for it on Earth."],
