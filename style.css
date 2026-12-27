@@ -72,7 +72,7 @@ dialog::backdrop{background:#0b0820cc}
 dialog img{display:block;width:100%;max-height:64vh;object-fit:contain}
 dialog h2{margin-bottom:8px}
 dialog .btn{margin-top:14px}
-#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;max-width:90vw;padding:12px 20px;border-radius:16px;background:#fff;color:var(--ink);font-weight:800;box-shadow:0 6px 24px #000a;opacity:0;visibility:hidden;transition:.2s}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;max-width:90vw;padding:12px 20px;border-radius:16px;background:#fff;color:var(--ink);font-weight:800;box-shadow:0 6px 24px #000a;opacity:0;visibility:hidden;transition:.2s;pointer-events:none;z-index:10}
 #toast.show{opacity:1;visibility:visible}
 .panel{margin-top:18px;padding:18px;border-radius:20px;background:var(--paper);color:var(--ink)}
 .panel h2{font-size:1.15rem;margin-bottom:8px}

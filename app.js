@@ -14,10 +14,11 @@ const mins = s => s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec
 const fresh = () => ({ likes: null, hist: [], ratings: {}, outbox: [], code: "" });
 let db = fresh();
 try { db = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* private mode or damaged data: start fresh */ }
+if (db.code && !/^[0-9a-f-]{36}$/i.test(db.code)) { db.code = ""; db.outbox = []; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
 
 /* ---------- notifications to the grown-up ---------- */
-const validCode = c => /^[A-Za-z0-9_-]{16,64}$/.test(c);
+const validCode = c => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(c);
 let sending = false;
 async function flush() {
   if (sending || !db.code) return;
@@ -27,8 +28,8 @@ async function flush() {
       const m = db.outbox[0];
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
       try {
-        const r = await fetch("https://ntfy.sh/", { method: "POST", signal: ctl.signal, body: JSON.stringify({ topic: db.code, ...m }) });
-        if (!r.ok) throw new Error(r.status);
+        const r = await fetch("https://api.web3forms.com/submit", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ access_key: db.code, from_name: "Story quiz", ...m }) });
+        if (!r.ok || !(await r.json()).success) throw new Error(r.status);
       } finally { clearTimeout(t); }
       db.outbox.shift(); save();
     }
@@ -36,8 +37,9 @@ async function flush() {
   } catch { return false; }
   finally { sending = false; }
 }
-function notify(title, message, tags) {
-  db.outbox.push({ title, message, tags });
+function notify(subject, message) {
+  if (!db.code) return Promise.resolve(false);
+  db.outbox.push({ subject, message });
   db.outbox = db.outbox.slice(-30);
   save();
   return flush();
@@ -46,7 +48,7 @@ function readSetupLink() {
   const m = /[#&]notify=([^&]+)/.exec(location.hash);
   if (!m || !validCode(m[1]) || m[1] === db.code) return;
   db.code = m[1]; save();
-  notify("Reeve's World is connected", "You will get a message here each time a story quiz is finished.", ["tada"])
+  notify("Reeve's World is connected", "You will get an email each time a story quiz is finished.")
     .then(ok => toast(ok ? "Grown-up messages are on!" : "Saved. The test message will be sent when you are online."));
 }
 
@@ -70,11 +72,12 @@ function picks(n, skip) {
   const score = s => (topic[s.topic] || 0) + s.tags.reduce((a, t) => a + (tag[t] || 0), 0) - (s.topic === lastTopic ? 1 : 0) - (finished(s.id) ? 100 : 0);
   const ranked = shuffle(pool).map(s => [score(s), s]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const out = [];
-  for (const s of ranked) if (out.length < n - 1 && out.filter(o => o.topic === s.topic).length < 2) out.push(s);
+  for (const s of ranked) if (out.length < n - 1 && (topic[s.topic] || 0) > 0 && !finished(s.id) && !out.some(o => o.topic === s.topic)) out.push(s);
+  for (const s of ranked) if (out.length < n - 1 && !out.includes(s) && out.filter(o => o.topic === s.topic).length < 2) out.push(s);
   const rest = ranked.filter(s => !out.includes(s));
-  const surprise = rest.find(s => !finished(s.id) && !out.some(o => o.topic === s.topic)) || rest[0];
+  const surprise = rest.find(s => !finished(s.id) && (topic[s.topic] || 0) <= 0) || rest.find(s => !finished(s.id) && !out.some(o => o.topic === s.topic)) || rest[0];
   if (surprise) out.push(surprise);
-  return out.map((s, i) => ({ s, why: finished(s.id) ? "Read it again!" : i === out.length - 1 ? "🎲 Try something new" : (topic[s.topic] || 0) > 0 ? `💜 Because you like ${TOPICS[s.topic][1]}` : "" }));
+  return out.map(s => ({ s, why: finished(s.id) ? "Read it again!" : (topic[s.topic] || 0) > 0 ? `💜 Because you like ${TOPICS[s.topic][1]}` : "🎲 Try something new" }));
 }
 
 /* ---------- views ---------- */
@@ -92,11 +95,12 @@ const topicChips = (on, act) => Object.entries(TOPICS).map(([k, [e, n]]) => `<bu
 
 function likesView() {
   run = null;
+  if (db.likes) enter("likes");
   const chosen = new Set(db.likes || []);
   const draw = () => show(`<h1 class="logo">Reeve's World</h1><div class="checker"></div><h2>What do you like?</h2><p class="sub">Tap as many as you want. You can change this later.</p>
-    <div class="chips">${topicChips(k => chosen.has(k), "like")}</div><button class="btn" data-do="likesDone">Show me stories!</button>`, false);
+    <div class="chips">${topicChips(k => chosen.has(k), "like")}</div><button class="btn" data-do="likesDone">Show me stories!</button>${db.likes ? `<button class="btn ghost" data-do="exit">Cancel</button>` : ""}`, false);
   likesView.toggle = k => { chosen.has(k) ? chosen.delete(k) : chosen.add(k); draw(); app.querySelector(`[data-id="${k}"]`).focus(); };
-  likesView.done = () => { db.likes = [...chosen]; save(); home(); };
+  likesView.done = () => { db.likes = [...chosen]; save(); goHome(); };
   draw();
 }
 function home() {
@@ -131,7 +135,7 @@ setInterval(() => {
 }, 500);
 
 const richText = t => t.split(/(\{[^}]+\})/).map(p => { const m = /^\{([^|]+)\|(.+)\}$/.exec(p); return m ? `<button class="word" data-do="word" data-w="${esc(m[1])}" data-m="${esc(m[2])}">${esc(m[1])}</button>` : esc(p); }).join("");
-const photo = s => `<figure class="photo${C[s.id].art ? " drawn" : ""}"><button data-do="zoom" aria-label="Make the picture bigger"><img src="img/${s.id}.jpg" alt="${esc(s.alt)}"></button><figcaption>${C[s.id].art ? "Drawn for this site" : `Photo: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}`}. Tap to make it bigger.</figcaption></figure>`;
+const photo = s => `<figure class="photo${C[s.id].art ? " drawn" : ""}"><button data-do="zoom" aria-label="Make the picture bigger"><img src="img/${s.id}.jpg" alt="${esc(s.alt)}"></button><figcaption>${C[s.id].art ? "Drawn for this site" : `Picture: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}`}. Tap to make it bigger.</figcaption></figure>`;
 const topBar = (n, total, label) => `<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Back to all stories">✕</button><div class="bar" role="img" aria-label="${label}">${Array.from({ length: total }, (_, i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div></div>`;
 
 function pageView() {
@@ -149,7 +153,7 @@ function voice(btn) {
   const no = voiceNo, r = run, page = r.page, u = new SpeechSynthesisUtterance(plain(r.s.pages[page].join(". ")));
   u.lang = "en-US"; u.rate = .92;
   u.onend = () => { if (no !== voiceNo) return; r.heard.add(page); voiceOn = false; btn.textContent = "🔊 Read it again"; };
-  u.onerror = () => { if (no !== voiceNo) return; voiceOn = false; btn.textContent = "🔊 Read to me"; };
+  u.onerror = () => { if (no !== voiceNo) return; voiceOn = false; btn.textContent = "🔊 Read to me"; toast("Reading aloud isn't working on this device."); };
   voiceOn = true; btn.textContent = "⏹ Stop"; speechSynthesis.speak(u);
 }
 function openSheet(html) { sheet.innerHTML = html + `<button class="btn small" data-do="close">OK</button>`; sheet.showModal(); }
@@ -188,17 +192,18 @@ function report(r) {
   const score = r.first.filter(Boolean).length, total = r.s.quiz.length, [level, text] = readCheck(r), secs = Math.round(r.secs.reduce((a, b) => a + b, 0));
   const h = { id: r.s.id, at: Date.now(), score, total, level, text, secs, heard: r.heard.size, words: r.words, missed: r.missed };
   db.hist.push(h); db.hist = db.hist.slice(-300); save();
-  notify(`Quiz: ${score} of ${total} right on first try`, summary(h), [level === "yes" ? "white_check_mark" : level === "some" ? "eyes" : "warning"]);
+  notify(`Quiz: ${score} of ${total} right on first try`, summary(h));
 }
 const summary = h => [`Story: ${byId(h.id)?.title || h.id}`, `Reading check: ${h.text} (${mins(h.secs)})`,
   h.heard ? `Listened to ${h.heard} page${h.heard > 1 ? "s" : ""} read aloud` : "", h.missed.length ? `Missed at first: ${h.missed.join(" / ")}` : ""].filter(Boolean).join("\n");
 function endView() {
+  const again = finished(run.s.id), rated = db.ratings[run.s.id];
   report(run);
   const { s } = run, score = run.first.filter(Boolean).length;
   const cheer = ["Good try! Want to read it again and beat your score?", "Nice start! You learned something new.", "Great job! So close to perfect.", "Perfect score! You are a champion!"][score];
-  show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>You won a sticker!</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
+  show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>${again ? "You read it again!" : "You won a sticker!"}</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
     <p class="wow"><b>🤯 Wow fact:</b> ${esc(s.wow)}</p><p><b>How was this story?</b></p>
-    <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="false">${l}</button>`).join("")}</div></article>
+    <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="${k === rated}"${k === rated ? ` style="background:var(--lime)"` : ""}>${l}</button>`).join("")}</div></article>
     <section id="more"></section><footer><button class="btn" data-do="exit">🏠 All stories</button></footer></div>`);
   drawMore();
 }
@@ -213,21 +218,22 @@ function gate() {
 function grown() {
   enter("grown"); run = null;
   show(`<div class="top"><h1 style="font-size:1.5rem">For grown-ups</h1><button class="btn ghost small" data-do="exit">✕ Close</button></div>
-    <div class="panel"><h2>Messages to your phone</h2><p><b>${db.code ? "On" : "Off"}.</b> ${db.code ? "A message is sent after each quiz." : "Paste your private code from the ntfy app, or open your setup link on this device."}${db.outbox.length ? ` ${db.outbox.length} waiting to send.` : ""}</p>
-      <div class="row"><input id="code" placeholder="Private code" value="${esc(db.code)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Private code"><button class="btn small" data-do="saveCode">Save and test</button>${db.code ? `<button class="btn plain small" data-do="codeOff">Turn off</button>` : ""}</div>
-      <p>Anyone who has the code can see the messages, so keep it private. Messages never include a name.</p></div>
+    <div class="panel"><h2>Quiz results by email</h2><p><b>${db.code ? "On" : "Off"}.</b> ${db.code ? "An email is sent after each quiz." : "Get a free access key at web3forms.com, then paste it here."}${db.outbox.length ? ` ${db.outbox.length} waiting to send.` : ""}</p>
+      <div class="row"><input id="code" placeholder="Access key" value="${esc(db.code)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Access key"><button class="btn small" data-do="saveCode">Save and test</button>${db.code ? `<button class="btn plain small" data-do="codeOff">Turn off</button>` : ""}</div>
+      <p>Emails go through Web3Forms. They have the story title, score and reading time, and never a name.</p></div>
     <div class="panel"><h2>Reading log</h2>${db.hist.length ? `<ul class="log">${db.hist.slice(-40).reverse().map(h => `<li><b>${h.score}/${h.total} · ${esc(byId(h.id)?.title || h.id)}</b><small>${new Date(h.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small><small style="white-space:pre-line">${esc(summary(h).split("\n").slice(1).join("\n"))}</small></li>`).join("")}</ul>` : "<p>No stories finished yet.</p>"}
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
     <div class="panel"><h2>About</h2><p>Reading history stays on this device. <a href="credits.html">Photo credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
 /* ---------- events ---------- */
-const goHome = () => { if (history.state?.inside) history.back(); else home(); };
+let leaving = false;
+const goHome = () => { if (history.state?.inside) { leaving = true; history.back(); } else home(); };
 const actions = {
   open: b => openStory(b.dataset.id), exit: goHome,
   next: () => { if (run.page < run.s.pages.length - 1) { run.page++; pageView(); } else quizView(); },
   prev: () => { run.page--; pageView(); },
-  voice, word: b => { run.words++; openSheet(`<h2>${b.dataset.w}</h2><p>${esc(b.dataset.m)}</p>`); },
+  voice, word: b => { run.words++; openSheet(`<h2>${esc(b.dataset.w)}</h2><p>${esc(b.dataset.m)}</p>`); },
   zoom: () => openSheet(`<img src="img/${run.s.id}.jpg" alt="${esc(run.s.alt)}"><p>${esc(run.s.alt)}</p>`), close: () => sheet.close(),
   answer, nextQ: () => { if (run.q < run.s.quiz.length - 1) { run.q++; quizView(); } else endView(); },
   rate: b => { db.ratings[run.s.id] = b.dataset.id; save(); b.parentNode.querySelectorAll("button").forEach(x => { x.setAttribute("aria-pressed", x === b); x.style.background = x === b ? "var(--lime)" : ""; }); drawMore(); toast("Thanks! I'll use that to pick your next stories."); },
@@ -237,17 +243,26 @@ const actions = {
   gateOk: () => { const g = document.getElementById("gate"), ok = g.value.trim() === g.dataset.ans; sheet.close(); ok ? grown() : toast("That's not it."); },
   saveCode: async () => {
     const c = document.getElementById("code").value.trim();
-    if (!validCode(c)) return toast("The code needs 16 or more letters and numbers, with no spaces.");
+    if (!validCode(c)) return toast("That doesn't look right. Paste the whole access key from the Web3Forms email.");
     db.code = c; save();
-    const ok = await notify("Test from Reeve's World", "It works! Quiz results will show up here.", ["tada"]);
-    toast(ok ? "Test sent. Check your phone." : "Could not send right now. It will try again later.");
+    const ok = await notify("Test from Reeve's World", "It works! Quiz results will show up here.");
+    grown();
+    toast(ok ? "Test sent. Check your email." : "Could not send. Check the key. It will try again later.");
   },
   codeOff: () => { db.code = ""; db.outbox = []; save(); history.replaceState(history.state, "", location.pathname); grown(); },
-  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), code: db.code }; save(); grown(); } }
+  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes, code: db.code }; save(); grown(); } }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) actions[b.dataset.do]?.(b); });
 sheet.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gate") { e.preventDefault(); actions.gateOk(); } });
-window.addEventListener("popstate", () => { if (sheet.open) sheet.close(); home(); });
+window.addEventListener("popstate", () => {
+  const wasOpen = sheet.open; if (wasOpen) sheet.close();
+  if (!leaving && run && (wasOpen || (run.reading && run.page))) {
+    enter("story");
+    if (!wasOpen) { run.page--; pageView(); }
+    return;
+  }
+  leaving = false; home();
+});
 window.addEventListener("hashchange", readSetupLink);
 window.addEventListener("online", flush);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
