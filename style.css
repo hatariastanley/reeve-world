@@ -119,6 +119,7 @@ input{min-height:52px;padding:8px 14px;border:3px solid var(--ink);border-radius
 .app-text b{display:block;color:#fff;font-size:1.2rem;font-weight:900}
 .get{flex:none;padding:7px 16px;border-radius:99px;background:var(--lime);color:var(--ink);font-size:.95rem;font-weight:900}
 .get.shut{padding:7px 10px;background:#453a78;color:#e6e0ff;font-size:.8rem}
+.get.tickets{padding:7px 11px;font-size:.85rem;white-space:nowrap}
 .mini{flex:1;font-size:1.1rem}
 #stage{margin-top:12px}
 .race{position:relative;overflow:hidden;border:4px solid #6d5fb3;border-radius:22px;background:#000}
