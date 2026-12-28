@@ -23,10 +23,15 @@
     whale: { name: "Whale", icon: "../icons/whale.svg" }
   };
   var SET_SIZE = 5;
+  // Each lesson is split into sets of up to SET_SIZE rounds; a short lesson's last set is smaller.
+  function setInfo(solved, rounds) {
+    var len = rounds.length, pos = solved % len;
+    var start = Math.floor(pos / SET_SIZE) * SET_SIZE;
+    return { pos: pos - start, size: Math.min(SET_SIZE, len - start), number: Math.floor(pos / SET_SIZE) + 1, count: Math.ceil(len / SET_SIZE) };
+  }
   function lessonLabel(solved) {
-    var rounds = window.LESSONS.read.length;
-    var number = Math.floor((solved % rounds) / SET_SIZE) + 1;
-    return (solved >= rounds ? "Review " : "Lesson ") + number + " of " + (rounds / SET_SIZE);
+    var rounds = window.LESSONS.read, info = setInfo(solved, rounds);
+    return (solved >= rounds ? "Review " : "Lesson ") + info.number + " of " + info.count;
   }
   var STORAGE_PREFIX = "twins-";
 
@@ -126,12 +131,12 @@
       return;
     }
     try {
-      var voice = window.speechSynthesis.getVoices().find(function (voice) {
-        return voice.localService && voice.lang === "en-US";
-      });
-      if (!voice) return;
+      var voices = window.speechSynthesis.getVoices() || [];
+      var voice = voices.find(function (v) { return v.localService && /^en(-US)?$/i.test(v.lang); })
+        || voices.find(function (v) { return /^en/i.test(v.lang); })
+        || voices[0];
       var utter = new window.SpeechSynthesisUtterance(text);
-      utter.voice = voice;
+      if (voice) utter.voice = voice;
       utter.lang = "en-US";
       utter.rate = 0.9;
       utter.pitch = 1.05;
@@ -400,7 +405,7 @@
     var total = state.progress[topic] || 0;
     var roundIndex = total % rounds.length;
     var round = rounds[roundIndex];
-    var setPosition = total % SET_SIZE;
+    var set = setInfo(total, rounds);
     var shuffled = shuffleWithAnswer(round.choices, round.answer);
 
     current = {
@@ -441,7 +446,7 @@
       speakerBtn,
       el("div", null, [
         el("p", { class: "question-text", text: round.prompt }),
-        el("p", { class: "question-meta", text: (topic === "read" ? lessonLabel(total) : TOPIC_LABELS[topic]) + " · " + (setPosition + 1) + " of " + SET_SIZE })
+        el("p", { class: "question-meta", text: (topic === "read" ? lessonLabel(total) : TOPIC_LABELS[topic]) + " · " + (set.pos + 1) + " of " + set.size })
       ])
     ]);
 
@@ -550,7 +555,8 @@
   function advance(profile, topic) {
     var state = loadState(profile);
     var total = state.progress[topic] || 0;
-    if (total > 0 && total % SET_SIZE === 0) {
+    var last = setInfo(total - 1, window.LESSONS[topic]);
+    if (total > 0 && last.pos + 1 === last.size) {
       renderCelebration(profile, topic);
     } else {
       renderTopic(profile, topic);
@@ -562,8 +568,9 @@
     window.scrollTo(0, 0);
     var p = PROFILES[profile];
     var state = loadState(profile);
+    var set = setInfo(state.progress[topic] - 1, window.LESSONS[topic]);
     var stars = el("div", { class: "big-stars" });
-    for (var i = 0; i < SET_SIZE; i += 1) {
+    for (var i = 0; i < set.size; i += 1) {
       stars.appendChild(el("img", { src: "../icons/stickers.svg", alt: "" }));
     }
 
@@ -586,7 +593,7 @@
       ]),
       stars,
       el("h2", { text: "You did it!" }),
-      el("p", { text: topic === "read" ? lessonLabel(state.progress.read - 1) + " complete!" : "Five stars for " + TOPIC_LABELS[topic] + "." }),
+      el("p", { text: topic === "read" ? lessonLabel(state.progress.read - 1) + " complete!" : "You earned " + set.size + " stars in " + TOPIC_LABELS[topic] + "!" }),
       el("div", { class: "actions" }, [
         el("button", {
           class: "icon-btn primary",
@@ -601,7 +608,7 @@
       ])
     ]);
     app.replaceChildren(screen);
-    speak("You did it! Five stars!");
+    speak(set.size === SET_SIZE ? "You did it! Five stars!" : "You did it!");
   }
 
   /* ---------- Render ---------- */
