@@ -40,9 +40,10 @@ const PROPS = {
   cone(g, x, y, u) { g.fillStyle = "#ff6a1a"; g.beginPath(); g.moveTo(x - 150 * u, y); g.lineTo(x, y - 400 * u); g.lineTo(x + 150 * u, y); g.fill(); g.fillStyle = "#fff"; g.fillRect(x - 85 * u, y - 210 * u, 170 * u, 60 * u); g.fillStyle = "#c94500"; g.fillRect(x - 190 * u, y - 40 * u, 380 * u, 40 * u); }
 };
 let ac;
+const wake = () => { try { ac = ac || new AudioContext(); if (ac.state === "suspended") ac.resume().catch(() => {}); } catch { /* no sound on this device */ } };
 function blip(on, f, to, len) {
   if (!on) return;
-  try { ac = ac || new AudioContext(); const o = ac.createOscillator(), v = ac.createGain(); o.type = "square"; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(to, ac.currentTime + len); v.gain.setValueAtTime(.05, ac.currentTime); v.gain.exponentialRampToValueAtTime(.001, ac.currentTime + len); o.connect(v).connect(ac.destination); o.start(); o.stop(ac.currentTime + len); } catch { /* no sound on this device */ }
+  try { wake(); const o = ac.createOscillator(), v = ac.createGain(); o.type = "square"; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(to, ac.currentTime + len); v.gain.setValueAtTime(.05, ac.currentTime); v.gain.exponentialRampToValueAtTime(.001, ac.currentTime + len); o.connect(v).connect(ac.destination); o.start(); o.stop(ac.currentTime + len); } catch { /* no sound on this device */ }
 }
 
 // Runs one race inside `root`; returns a function that stops it.
@@ -108,12 +109,13 @@ function start(root, { track: id, paint, sound, done }) {
     const place = 1 + cars.filter(c => c.z > pos + 4 * SEG).length; el("pos").textContent = `🏁 ${place} of 6`; el("time").textContent = `⏱ ${time.toFixed(1)}`; el("star").textContent = `⭐ ${Math.min(8, fuel)}/8`; el("prog").style.width = `${Math.min(100, pos / LENGTH / SEG * 100)}%`;
   }
   function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); if (over) return; draw(); raf = requestAnimationFrame(loop); }
-  const key = (e, on) => { const k = { ArrowLeft: "l", a: "l", ArrowRight: "r", d: "r" }[e.key]; if (k) { keys[k] = on; e.preventDefault(); } else if (on && (e.key === " " || e.key === "ArrowUp")) { turbo(); e.preventDefault(); } };
-  const down = e => key(e, true), up = e => key(e, false), blur = () => { keys.l = keys.r = false; };
-  root.querySelectorAll(".pad").forEach(p => { const k = p.dataset.pad; p.addEventListener("contextmenu", e => e.preventDefault()); if (k === "b") return p.addEventListener("pointerdown", turbo); p.addEventListener("pointerdown", e => { p.setPointerCapture(e.pointerId); keys[k] = true; }); for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) p.addEventListener(t, () => { keys[k] = false; }); });
+  const interactive = e => e.target && e.target.closest && e.target.closest("button,a,input,select,textarea");
+  const key = (e, on) => { const k = { ArrowLeft: "l", a: "l", ArrowRight: "r", d: "r" }[e.key]; if (k) { keys[k] = on; e.preventDefault(); } else if (on && e.key === " " && interactive(e)) return; else if (on && (e.key === " " || e.key === "ArrowUp")) { turbo(); e.preventDefault(); } };
+  const down = e => { if (sound) wake(); key(e, true); }, up = e => key(e, false), blur = () => { keys.l = keys.r = false; };
+  root.querySelectorAll(".pad").forEach(p => { const k = p.dataset.pad; p.addEventListener("contextmenu", e => e.preventDefault()); if (k === "b") return p.addEventListener("pointerdown", () => { if (sound) wake(); turbo(); }); p.addEventListener("pointerdown", e => { if (sound) wake(); p.setPointerCapture(e.pointerId); keys[k] = true; }); for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) p.addEventListener(t, () => { keys[k] = false; }); });
   addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", blur); addEventListener("resize", size);
   function stop() { over = true; cancelAnimationFrame(raf); removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur); removeEventListener("resize", size); }
-  size(); raf = requestAnimationFrame(loop);
+  if (sound) wake(); size(); raf = requestAnimationFrame(loop);
   return stop;
 }
 window.RACE = { TRACKS, PAINT, start };

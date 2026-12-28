@@ -6,7 +6,6 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;font:500 1.15rem/1.55 Nunito,system-ui,sans-serif;color:#fff;background:var(--ink) radial-gradient(circle at 10% -5%,#5b2bd1 0,transparent 42%) no-repeat,var(--ink);background-color:var(--ink)}
 main{max-width:1040px;margin:auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:Bungee,Nunito,sans-serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
-h1:focus,h2:focus{outline:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:4px solid var(--lime);outline-offset:3px}
@@ -72,6 +71,8 @@ dialog::backdrop{background:#0b0820cc}
 dialog img{display:block;width:100%;max-height:64vh;object-fit:contain}
 dialog h2{margin-bottom:8px}
 dialog .btn{margin-top:14px}
+dialog .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+dialog .row .btn{margin-top:0}
 #toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;max-width:90vw;padding:12px 20px;border-radius:16px;background:#fff;color:var(--ink);font-weight:800;box-shadow:0 6px 24px #000a;opacity:0;visibility:hidden;transition:.2s;pointer-events:none;z-index:10}
 #toast.show{opacity:1;visibility:visible}
 .panel{margin-top:18px;padding:18px;border-radius:20px;background:var(--paper);color:var(--ink)}
@@ -137,8 +138,9 @@ input{min-height:52px;padding:8px 14px;border:3px solid var(--ink);border-radius
 .room{overflow:hidden;border:4px solid #6d5fb3;border-radius:22px;max-width:680px;margin:auto}
 .room svg{display:block;width:100%;height:auto;font-family:Nunito,sans-serif}
 .spot{cursor:pointer;outline:none}
+.spot[aria-disabled=true]{cursor:default}
 .hit{fill:transparent;stroke:transparent;stroke-width:5}
-.spot:hover .hit{stroke:#fff8}.spot:focus-visible .hit{stroke:var(--lime)}
+.spot:not([aria-disabled=true]):hover .hit{stroke:#fff8}.spot:focus-visible .hit{stroke:var(--lime)}
 .bag{display:flex;flex-wrap:wrap;gap:8px;max-width:680px;margin:12px auto;font-weight:800}
 .bag span{padding:4px 12px;border-radius:12px;background:#2b2450;border:2px solid #6d5fb3;font-size:1rem}
 #stage .note{max-width:680px;margin:12px auto 0;color:var(--ink)}

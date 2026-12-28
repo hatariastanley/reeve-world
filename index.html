@@ -7,15 +7,16 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#14102b">
 <meta name="description" content="Fun stories and mini quizzes.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'">
 <title>Reeve's World</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="shortcut icon" href="favicon.ico">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="app"><noscript>Please turn on JavaScript to read the stories.</noscript></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<dialog id="sheet"></dialog>
+<dialog id="sheet" aria-label="Reeve's World message"></dialog>
 <script src="credits.js"></script>
 <script src="stories.js"></script>
 <script src="more-stories.js"></script>
