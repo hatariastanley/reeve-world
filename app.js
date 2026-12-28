@@ -1,6 +1,7 @@
 (() => {
 "use strict";
 const ALL = window.STORIES, G = window.GEO, C = window.CREDITS, KEY = "reeves-world";
+const PLAYS_PER_STORY = 3, MAX_PLAYS = 12;
 const TOPICS = { kpop:["🎤","K-pop & Demon Hunters"], beasts:["🦖","Dinosaurs & wild animals"], space:["🚀","Space & robots"], games:["🎮","Video games"], movies:["🏰","Disney & movies"], cars:["🏎️","Cars"], mystery:["🔎","Mysteries"], history:["🏛️","History"], science:["🧪","Science"], fun:["🎉","Fun stories"] };
 // Spaces have their own page and sticker book, and stay out of the main list and "Picked for you".
 const SPACES = { bible:["📖","Bible Stories","Brave heroes, giant fish and big promises."], geo:["🌍","Around the World","Pick a country. See its capital and a famous place."] };
@@ -15,11 +16,12 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const mins = s => s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`;
 
 /* ---------- saved on this device only ---------- */
-const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, races: {}, escaped: [], math: null, hideout: null });
+const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, plays: 0, races: {}, escaped: [], math: null, hideout: null });
 let db = fresh();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+    const hadPlays = "plays" in saved;
     db = Object.assign(fresh(), saved);
     if (!Array.isArray(db.likes)) db.likes = null;
     if (!Array.isArray(db.hist)) db.hist = [];
@@ -28,13 +30,18 @@ try {
     db.ratings = obj(db.ratings); db.races = obj(db.races);
     if (!Array.isArray(db.escaped)) db.escaped = [];
     if (typeof db.lock !== "boolean") db.lock = true;
+    db.plays = typeof db.plays === "number" && Number.isFinite(db.plays)
+      ? Math.max(0, Math.min(MAX_PLAYS, Math.floor(db.plays))) : 0;
+    // Old saves had a day-long unlock instead of plays: grant today's earned plays once.
+    if (!hadPlays && readToday()) db.plays = PLAYS_PER_STORY;
+    save();
   }
 } catch { /* private mode or damaged data: start fresh */ }
 delete db.code; delete db.outbox;
 db.math = window.MATH_GAME.clean(db.math);
 db.hideout = window.HIDEOUT_GAME.clean(db.hideout, db);
 db.races = window.RACE.clean(db.races, db);
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } }
 
 /* ---------- picking stories ---------- */
 const finished = id => db.hist.some(h => h.id === id);
@@ -90,8 +97,30 @@ function likesView() {
   draw();
 }
 // Rushing through a story does not count, so the games stay a reward for reading.
-const readToday = () => db.hist.some(h => h.level !== "no" && new Date(h.at).toDateString() === new Date().toDateString());
-const locked = () => db.lock && !readToday();
+function readToday() { return db.hist.some(h => h.level !== "no" && new Date(h.at).toDateString() === new Date().toDateString()); }
+const locked = () => db.lock && db.plays <= 0;
+let ticketNo = 0;
+function stampTicket() {
+  const t = ++ticketNo;
+  history.replaceState({ ...(history.state && typeof history.state === "object" ? history.state : {}), ticket: t }, "");
+  return t;
+}
+const openLockedSheet = () => openSheet(`<h2>🔒 Read first, then play!</h2><p>Read a story and finish its quiz to earn ${PLAYS_PER_STORY} plays. Each game session uses 1 play.</p><p>Take your time. Zooming through the pages doesn't count!</p><div class="row"><button class="btn" data-do="goRead">📚 Pick a story</button></div>`, "Not now");
+function spendPlay() {
+  if (!db.lock) return true;
+  if (db.plays <= 0) { openLockedSheet(); return false; }
+  db.plays = Math.max(0, db.plays - 1);
+  stampTicket();
+  save();
+  if (locked()) toast(`🎟️ Last play used! Read a story for ${PLAYS_PER_STORY} more.`);
+  return true;
+}
+function startHideout() {
+  // A ticket on this history entry means this visit already paid for its play.
+  if (db.lock && history.state?.ticket) return window.HIDEOUT_GAME.start(app, db, save);
+  if (!spendPlay()) return;
+  window.HIDEOUT_GAME.start(app, db, save);
+}
 const APPS = {
   stories: ["📚", "Stories", "Dinos, cars, space and more"], bible: ["📖", "Bible Stories", "Brave heroes and big promises"], geo: ["🌍", "Around the World", "26 countries to explore"],
   race: ["🏎️", "Garage Racer", "Pick a ride. Race 5 changing worlds"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], math: ["🧮", "Math Quest", "Climb the number trail"], hideout: ["🏝️", "Reeve's Hideout", "Your buddy and your island"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
@@ -103,11 +132,11 @@ const APP_ICONS = {
 
 const GATED = ["race", "escape", "math", "hideout"];
 const appRow = k => {
-  const [, n, d] = APPS[k], shut = GATED.includes(k) && locked();
+  const [, n, d] = APPS[k], gated = GATED.includes(k), shut = gated && locked(), ticket = gated && db.lock && !shut;
   return `<button class="app" data-do="app" data-id="${k}">
     <span class="icon i-${k}"><img src="${APP_ICONS[k]}" alt=""></span>
     <span class="app-text"><b>${n}</b><span>${d}</span></span>
-    <span class="get${shut ? " shut" : ""}">${shut ? "Locked" : "Open"}</span>
+    <span class="get${shut ? " shut" : ticket ? " tickets" : ""}">${shut ? "Locked" : ticket ? `🎟️ ${db.plays}` : "Open"}</span>
   </button>`;
 };
 const kindergartenRow = () => `<a class="app app-kinder" href="explore/">
@@ -121,17 +150,17 @@ function home() {
   if (db.likes === null) return likesView();
   const { s, why } = picks(2)[0];
   show(`<div class="top"><h1 class="logo">Reeve's World</h1></div><div class="checker"></div>
-    ${db.lock ? `<p class="goal${readToday() ? " won" : ""}">${readToday() ? "🔓 <b>Games are open for today!</b> Great reading." : "🔒 <b>Read one story and do its quiz</b> to open the games today."}</p>` : ""}
+    ${db.lock ? `<p class="goal${db.plays > 0 ? " won" : ""}">${db.plays > 0 ? `🎟️ <b>${db.plays} play${db.plays === 1 ? "" : "s"} left</b> · ${db.plays >= MAX_PLAYS ? "Plays are full!" : `Read a story for ${PLAYS_PER_STORY} more`}` : `🎟️ <b>0 plays</b> · Read a story to play`}</p>` : ""}
     <button class="feature ${s.topic}" data-do="open" data-id="${s.id}"><img src="img/${s.id}.jpg" alt=""><span class="feature-text"><small>TODAY'S STORY</small><b>${s.emoji} ${esc(s.title)}</b><span>${esc(why)}</span></span><span class="get">READ</span></button>
     <div class="kinder-section shelf">${kindergartenRow()}</div>
     <div class="shelves">${shelf("Read and explore", ["stories", "bible", "geo"])}${shelf("Games", ["race", "escape", "math", "hideout", "capitals"])}</div>${shelf("My stuff", ["stickers"])}
     <footer><button class="btn ghost small" data-do="likes">💜 Change what I like</button><button class="btn ghost small" data-do="grown">🔒 Grown-ups</button></footer>`);
 }
 function openApp(k) {
-  if (GATED.includes(k) && locked()) { openSheet(`<h2>🔒 Read first, then play!</h2><p>Read one story and finish its quiz. Then the games open for the rest of the day.</p><p>Take your time. Zooming through the pages doesn't count!</p><div class="row"><button class="btn" data-do="goRead">📚 Pick a story</button></div>`, "Not now"); return; }
+  if (GATED.includes(k) && locked()) { openLockedSheet(); return; }
   if (k === "capitals") return startGame();
   if (k === "math") { enter("space", "math"); return mathMenu(); }
-  if (k === "hideout") { enter("space", "hideout"); return window.HIDEOUT_GAME.start(app, db, save); }
+  if (k === "hideout") { enter("space", "hideout"); return startHideout(); }
   if (k === "race") { enter("space", "race"); return window.RACE.start(app, db, save); }
   enter("space", k); spaceView(k);
 }
@@ -151,6 +180,7 @@ function escapeMenu() {
   show(`${backBar}<h1 class="logo space-logo">🗝️ Escape Rooms</h1><div class="checker"></div><p class="sub">Search the room, solve the puzzles and get out!</p><div class="doors">${Object.entries(ESCAPE.ROOMS).map(([k, r]) => `<button class="door" style="--c:${r.color}" data-do="room" data-id="${k}"><span class="big-e" aria-hidden="true">${r.emoji}</span><span><b>${esc(r.name)}</b>${db.escaped.includes(k) ? "✓ You escaped! Play again?" : "Can you get out?"}</span></button>`).join("")}</div>`);
 }
 function startRoom(id) {
+  if (!spendPlay()) return;
   const r = ESCAPE.ROOMS[id];
   enter("play", "escape"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Leave the room">✕</button><h1 class="mini">${esc(r.name)}</h1><button class="btn ghost small" data-do="hint">💡 Hint</button></div><div id="stage"></div>`, false);
   room = ESCAPE.start(document.getElementById("stage"), id, ({ hints }) => {
@@ -170,7 +200,7 @@ function drawAll() {
 const inSpace = t => ALL.filter(s => s.topic === t);
 function spaceView(t) {
   run = null;
-  const own = { stories: storiesView, stickers: stickersView, race: () => window.RACE.start(app, db, save), escape: escapeMenu, math: mathMenu, hideout: () => window.HIDEOUT_GAME.start(app, db, save) }[t]; if (own) return own();
+  const own = { stories: storiesView, stickers: stickersView, race: () => window.RACE.start(app, db, save), escape: escapeMenu, math: mathMenu, hideout: startHideout }[t]; if (own) return own();
   if (!SPACES[t]) return home();
   const [e, n, d] = SPACES[t], list = inSpace(t);
   const groups = t === "geo" ? [...new Set(list.map(s => G[s.id].continent))].map(c => [c, list.filter(s => G[s.id].continent === c)]) : [["", list]];
@@ -276,23 +306,32 @@ function readCheck(r) {
   return okPages === n ? ["yes", "Looks like he really read it"] : okPages >= n / 2 ? ["some", `Skimmed ${n - okPages} of ${n} pages`] : ["no", `Rushed: too fast to read ${n - okPages} of ${n} pages`];
 }
 function report(r) {
-  if (r.sent) return; r.sent = true;
+  if (r.sent) return 0; r.sent = true;
   const score = r.first.filter(Boolean).length, total = r.s.quiz.length, [level, text] = readCheck(r), secs = Math.round(r.secs.reduce((a, b) => a + b, 0));
   const h = { id: r.s.id, at: Date.now(), score, total, level, text, secs, heard: r.heard.size, words: r.words, missed: r.missed };
-  db.hist.push(h); db.hist = db.hist.slice(-300); save();
+  db.hist.push(h); db.hist = db.hist.slice(-300);
+  const earned = h.level !== "no" ? Math.min(PLAYS_PER_STORY, MAX_PLAYS - db.plays) : 0;
+  db.plays += earned;
+  r.earned = earned;
+  save();
+  return earned;
 }
 const summary = h => [`Story: ${byId(h.id)?.title || h.id}`, `Reading check: ${h.text} (${mins(h.secs)})`,
   h.heard ? `Listened to ${h.heard} page${h.heard > 1 ? "s" : ""} read aloud` : "", Array.isArray(h.missed) && h.missed.length ? `Missed at first: ${h.missed.join(" / ")}` : ""].filter(Boolean).join("\n");
 function endView() {
   const again = finished(run.s.id), rated = db.ratings[run.s.id], was = locked(), from = history.state?.space;
-  report(run);
-  const opened = was && !locked();
+  const earned = report(run);
   const { s } = run, score = run.first.filter(Boolean).length;
   const cheer = ["Good try! Want to read it again and beat your score?", "Nice start! You learned something new.", "Great job! So close to perfect.", "Perfect score! You are a champion!"][score];
+  const playBtns = `<div class="row"><button class="btn" data-do="play" data-id="race">🏎️ Race</button><button class="btn" data-do="play" data-id="escape">🗝️ Escape</button><button class="btn" data-do="play" data-id="math">🧮 Math Quest</button><button class="btn" data-do="play" data-id="hideout">🏝️ Hideout</button></div>`;
+  const reward = earned > 0
+    ? `<div class="goal won"><b>🎟️ +${earned} plays!</b> You have ${db.plays} play${db.plays === 1 ? "" : "s"} left. Each game session uses 1 play.${playBtns}</div>`
+    : was ? `<p class="goal">🔒 That was super fast! Read a story slowly, or press <b>Read to me</b>, to earn ${PLAYS_PER_STORY} plays.</p>`
+      : db.lock && db.plays >= MAX_PLAYS ? `<p class="goal won">🎟️ You already have ${MAX_PLAYS} plays saved — the max!</p>` : "";
   show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>${again ? "You read it again!" : "You won a sticker!"}</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
     <p class="wow"><b>🤯 Wow fact:</b> ${esc(s.wow)}</p><p><b>How was this story?</b></p>
     <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="${k === rated}"${k === rated ? ` style="background:var(--lime)"` : ""}>${l}</button>`).join("")}</div></article>
-    ${opened ? `<div class="goal won"><b>🔓 You opened the games for today!</b><div class="row"><button class="btn" data-do="play" data-id="race">🏎️ Race</button><button class="btn" data-do="play" data-id="escape">🗝️ Escape</button><button class="btn" data-do="play" data-id="math">🧮 Math Quest</button></div></div>` : was ? `<p class="goal">🔒 That was super fast! Read a story slowly, or press <b>Read to me</b>, to open the games.</p>` : ""}
+    ${reward}
     <section id="more"></section><footer><button class="btn" data-do="exit">${APPS[from] ? `${APPS[from][0]} ${APPS[from][1]}` : "🏠 Home"}</button></footer></div>`);
   drawMore();
 }
@@ -314,7 +353,7 @@ function grown() {
   show(`<div class="top"><h1 style="font-size:1.5rem">For grown-ups</h1><button class="btn ghost small" data-do="exit" aria-label="Close grown-ups">✕ Close</button></div>
     <div class="panel"><h2>Reading log</h2>${db.hist.length ? `<ul class="log">${db.hist.slice(-40).reverse().map(h => `<li><b>${h.score}/${h.total} · ${esc(byId(h.id)?.title || h.id)}</b><small>${new Date(h.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small><small style="white-space:pre-line">${esc(summary(h).split("\n").slice(1).join("\n"))}</small></li>`).join("")}</ul>` : "<p>No stories finished yet.</p>"}
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
-    <div class="panel"><h2>Reading lock</h2><p>${db.lock ? "<b>On.</b> The games open after he reads one story and does its quiz. They lock again the next day. A rushed story doesn't count." : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
+    <div class="panel"><h2>Reading lock</h2><p>${db.lock ? `<b>On.</b> Each story that passes the reading check earns ${PLAYS_PER_STORY} game plays (up to ${MAX_PLAYS} saved). Each game session uses 1 play. <b>${db.plays} play${db.plays === 1 ? "" : "s"} left.</b> A rushed story earns nothing.` : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
     <div class="panel"><h2>Math Quest</h2><p>Level <b>${db.math.level + 1}</b> of ${window.MATH_GAME.LEVELS.length} (best: ${db.math.best + 1}) · ⭐ ${db.math.stars} stars · ${db.math.rounds} rounds · ${db.math.correct}/${db.math.answered} right. The level climbs after 3 right in a row and drops back after a miss.</p></div>
     <div class="panel"><h2>Garage Racer</h2><p>${esc(window.RACE.summary(db))}</p></div>
     <div class="panel"><h2>About</h2><p>${esc(window.HIDEOUT_GAME.summary(db.hideout, db))}</p><p>Reading history, Math Quest progress, the garage racer and the hideout stay on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
@@ -341,6 +380,18 @@ const actions = {
   gateOk: () => { const g = document.getElementById("gate"), ok = g.value.trim() === g.dataset.ans; sheet.close(); ok ? grown() : toast("That's not it."); },
   wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes, lock: db.lock }; db.math = window.MATH_GAME.clean(db.math); db.races = window.RACE.clean(db.races, db); save(); grown(); } }
 };
+// Charge 1 play when a gated game session actually starts, not when browsing its menu.
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-g],[data-m]");
+  if (!b) return;
+  const a = b.dataset.g, m = b.dataset.m;
+  if (a !== "start" && a !== "endless" && a !== "again" && m !== "play") return;
+  if (!spendPlay()) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+window.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.target !== document.body || document.querySelector("dialog[open]") || history.state?.space !== "race") return;
+  if (!spendPlay()) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) actions[b.dataset.do]?.(b); });
 sheet.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gate") { e.preventDefault(); actions.gateOk(); } });
 window.addEventListener("popstate", () => {
