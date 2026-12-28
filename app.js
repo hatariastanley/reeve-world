@@ -33,6 +33,7 @@ try {
 delete db.code; delete db.outbox;
 db.math = window.MATH_GAME.clean(db.math);
 db.hideout = window.HIDEOUT_GAME.clean(db.hideout, db);
+db.races = window.RACE.clean(db.races, db);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
 
 /* ---------- picking stories ---------- */
@@ -64,9 +65,9 @@ function picks(n, skip) {
 }
 
 /* ---------- views ---------- */
-let filter = "all", run = null, stopRace = null, room = null;
+let filter = "all", run = null, room = null;
 function show(html, focus = true) {
-  stopVoice(); window.MATH_GAME.stop(); window.HIDEOUT_GAME.stop(); stopRace?.(); stopRace = room = null; app.innerHTML = html; window.scrollTo(0, 0);
+  stopVoice(); window.MATH_GAME.stop(); window.HIDEOUT_GAME.stop(); window.RACE.stop(); room = null; app.innerHTML = html; window.scrollTo(0, 0);
   if (focus) { const h = app.querySelector("h1,h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 }
 let toastT;
@@ -93,7 +94,7 @@ const readToday = () => db.hist.some(h => h.level !== "no" && new Date(h.at).toD
 const locked = () => db.lock && !readToday();
 const APPS = {
   stories: ["📚", "Stories", "Dinos, cars, space and more"], bible: ["📖", "Bible Stories", "Brave heroes and big promises"], geo: ["🌍", "Around the World", "26 countries to explore"],
-  race: ["🏎️", "Turbo Racer", "Three wild race tracks"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], math: ["🧮", "Math Quest", "Climb the number trail"], hideout: ["🏝️", "Reeve's Hideout", "Your buddy and your island"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
+  race: ["🏎️", "Garage Racer", "Pick a ride. Race 5 changing worlds"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], math: ["🧮", "Math Quest", "Climb the number trail"], hideout: ["🏝️", "Reeve's Hideout", "Your buddy and your island"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
 };
 const APP_ICONS = {
   stories: "icons/stories.svg", bible: "icons/bible.svg", geo: "icons/geo.svg",
@@ -131,6 +132,7 @@ function openApp(k) {
   if (k === "capitals") return startGame();
   if (k === "math") { enter("space", "math"); return mathMenu(); }
   if (k === "hideout") { enter("space", "hideout"); return window.HIDEOUT_GAME.start(app, db, save); }
+  if (k === "race") { enter("space", "race"); return window.RACE.start(app, db, save); }
   enter("space", k); spaceView(k);
 }
 const backBar = `<div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div>`;
@@ -142,22 +144,7 @@ function storiesView() {
 }
 const stickersView = () => show(`${backBar}<h1 class="logo space-logo">🌟 Sticker Book</h1><div class="checker"></div>${stickers(S, "Stories")}${stickers(inSpace("bible"), "Bible stories")}${stickers(inSpace("geo"), "Countries")}`);
 
-/* ---------- racing ---------- */
-let paint = "red", sound = true;
-function raceMenu() {
-  show(`${backBar}<h1 class="logo space-logo">🏎️ Turbo Racer</h1><div class="checker"></div><p class="sub">Grab 8 stars to fill your turbo. Watch out for cones!</p>
-    <h2>Pick your car color</h2><div class="chips paints">${Object.entries(RACE.PAINT).map(([k, c]) => `<button class="chip" style="--c:${c}" data-do="paint" data-id="${k}" aria-pressed="${k === paint}">${k}</button>`).join("")}<button class="chip" data-do="sound" aria-pressed="${sound}">${sound ? "🔊 Sound on" : "🔇 Sound off"}</button></div>
-    <h2>Pick a track</h2><div class="doors">${Object.entries(RACE.TRACKS).map(([k, t]) => `<button class="door t-${k}" data-do="race" data-id="${k}"><span class="big-e" aria-hidden="true">${t.emoji}</span><span><b>${t.name}</b>${db.races[k] ? `Best time: ${db.races[k]} seconds` : "No time yet. Set a record!"}</span></button>`).join("")}</div>`);
-}
-function startRace(track) {
-  enter("play", "race"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Quit race">✕</button><h1 class="mini">${RACE.TRACKS[track].name}</h1></div><div id="stage"></div>`, false);
-  stopRace = RACE.start(document.getElementById("stage"), { track, paint, sound, done: r => {
-    const best = db.races[r.track], record = !best || r.time < best; if (record) { db.races[r.track] = r.time; save(); }
-    const place = ["1st", "2nd", "3rd", "4th", "5th", "6th"][r.place - 1];
-    show(`<article class="page end"><div class="big" aria-hidden="true">${r.place === 1 ? "🏆" : r.place < 4 ? "🏅" : "🏁"}</div><h1>${r.place === 1 ? "You won the race!" : "You finished!"}</h1><p class="score">${place}</p><p>Time: <b>${r.time} seconds</b>. Stars: <b>${r.stars}</b></p><p>${record ? "⚡ <b>New best time!</b>" : `Your best time is ${best} seconds.`}</p>${r.place > 1 ? "<p>Tip: save your turbo for a straight road.</p>" : ""}</article>
-      <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
-  } });
-}
+/* ---------- games ---------- */
 const mathMenu = () => window.MATH_GAME.start(app, db.math, save);
 /* ---------- escape rooms ---------- */
 function escapeMenu() {
@@ -183,7 +170,7 @@ function drawAll() {
 const inSpace = t => ALL.filter(s => s.topic === t);
 function spaceView(t) {
   run = null;
-  const own = { stories: storiesView, stickers: stickersView, race: raceMenu, escape: escapeMenu, math: mathMenu, hideout: () => window.HIDEOUT_GAME.start(app, db, save) }[t]; if (own) return own();
+  const own = { stories: storiesView, stickers: stickersView, race: () => window.RACE.start(app, db, save), escape: escapeMenu, math: mathMenu, hideout: () => window.HIDEOUT_GAME.start(app, db, save) }[t]; if (own) return own();
   if (!SPACES[t]) return home();
   const [e, n, d] = SPACES[t], list = inSpace(t);
   const groups = t === "geo" ? [...new Set(list.map(s => G[s.id].continent))].map(c => [c, list.filter(s => G[s.id].continent === c)]) : [["", list]];
@@ -329,7 +316,8 @@ function grown() {
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
     <div class="panel"><h2>Reading lock</h2><p>${db.lock ? "<b>On.</b> The games open after he reads one story and does its quiz. They lock again the next day. A rushed story doesn't count." : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
     <div class="panel"><h2>Math Quest</h2><p>Level <b>${db.math.level + 1}</b> of ${window.MATH_GAME.LEVELS.length} (best: ${db.math.best + 1}) · ⭐ ${db.math.stars} stars · ${db.math.rounds} rounds · ${db.math.correct}/${db.math.answered} right. The level climbs after 3 right in a row and drops back after a miss.</p></div>
-    <div class="panel"><h2>About</h2><p>${esc(window.HIDEOUT_GAME.summary(db.hideout, db))}</p><p>Reading history, Math Quest progress and the hideout stay on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
+    <div class="panel"><h2>Garage Racer</h2><p>${esc(window.RACE.summary(db))}</p></div>
+    <div class="panel"><h2>About</h2><p>${esc(window.HIDEOUT_GAME.summary(db.hideout, db))}</p><p>Reading history, Math Quest progress, the garage racer and the hideout stay on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
 /* ---------- events ---------- */
@@ -338,8 +326,7 @@ const goHome = () => { if (history.state?.inside) { leaving = true; history.back
 const actions = {
   app: b => openApp(b.dataset.id), goRead: () => { sheet.close(); openApp("stories"); },
   play: b => { history.replaceState({ inside: "space", space: b.dataset.id }, ""); spaceView(b.dataset.id); },
-  paint: b => { paint = b.dataset.id; raceMenu(); app.querySelector(`[data-id="${paint}"]`).focus(); }, sound: () => { sound = !sound; raceMenu(); app.querySelector("[data-do=sound]").focus(); },
-  race: b => startRace(b.dataset.id), room: b => startRoom(b.dataset.id), hint: () => room?.hint(),
+  room: b => startRoom(b.dataset.id), hint: () => room?.hint(),
   lock: () => { db.lock = !db.lock; save(); grown(); }, game: startGame, guess, nextGuess: () => { game.n++; gameView(); },
   open: b => openStory(b.dataset.id), exit: goHome,
   next: () => { if (run.page < run.s.pages.length - 1) { run.page++; pageView(); } else quizView(); },
@@ -352,7 +339,7 @@ const actions = {
   likes: likesView, like: b => likesView.toggle(b.dataset.id), likesDone: () => likesView.done(),
   grown: gate,
   gateOk: () => { const g = document.getElementById("gate"), ok = g.value.trim() === g.dataset.ans; sheet.close(); ok ? grown() : toast("That's not it."); },
-  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes, lock: db.lock }; db.math = window.MATH_GAME.clean(db.math); save(); grown(); } }
+  wipe: () => { if (confirm("Erase all reading history and stickers on this device?")) { db = { ...fresh(), likes: db.likes, lock: db.lock }; db.math = window.MATH_GAME.clean(db.math); db.races = window.RACE.clean(db.races, db); save(); grown(); } }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) actions[b.dataset.do]?.(b); });
 sheet.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gate") { e.preventDefault(); actions.gateOk(); } });
