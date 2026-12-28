@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img">
+<defs>
+ <linearGradient id="s" x2="0" y2="1"><stop stop-color="#7c4dff"/><stop offset="1" stop-color="#58e0ff"/></linearGradient>
+ <linearGradient id="g" x2="0" y2="1"><stop stop-color="#8a5f34"/><stop offset="1" stop-color="#14102b"/></linearGradient>
+</defs>
+<rect width="800" height="500" fill="url(#s)"/>
+<circle cx="665" cy="105" r="56" fill="#fff2a8" opacity=".92"/>
+<path d="M0 340 Q120 300 250 335 T520 325 T800 340 V500 H0Z" fill="url(#g)"/>
+
+<g stroke="#fff" stroke-linecap="round" opacity=".45" stroke-width="7">
+ <path d="M35 185 H175"/><path d="M60 225 H145"/><path d="M25 265 H120"/><path d="M640 205 H765"/><path d="M680 245 H770"/>
+</g>
+
+<path d="M0 445 Q400 380 800 445 V500 H0Z" fill="#a86a32"/>
+<g transform="translate(0,6)">
+ <path d="M225 340 L290 265 H505 L595 340 Z" fill="#c6ff4a" stroke="#14102b" stroke-width="8" stroke-linejoin="round"/>
+ <path d="M320 265 L355 215 H470 L515 265 Z" fill="#dff6ff" stroke="#14102b" stroke-width="7" stroke-linejoin="round"/>
+ <rect x="380" y="282" width="78" height="30" rx="8" fill="#ff3ea5"/>
+ <path d="M520 300 L600 285" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+ <rect x="225" y="295" width="50" height="28" rx="6" fill="#ff9a3d" stroke="#14102b" stroke-width="5"/>
+ <g><circle cx="325" cy="360" r="52" fill="#14102b" stroke="#14102b" stroke-width="4"/><circle cx="325" cy="360" r="32.24" fill="#fff8ee"/><circle cx="325" cy="360" r="12.48" fill="#23e6d5" stroke="#14102b" stroke-width="3"/></g><g><circle cx="540" cy="360" r="52" fill="#14102b" stroke="#14102b" stroke-width="4"/><circle cx="540" cy="360" r="32.24" fill="#fff8ee"/><circle cx="540" cy="360" r="12.48" fill="#23e6d5" stroke="#14102b" stroke-width="3"/></g>
+</g>
+<g><path d="M155 175 V325" stroke="#14102b" stroke-width="7"/><path d="M155 180 H225 L205 210 L225 240 H155 Z" fill="#ff3ea5" stroke="#14102b" stroke-width="6"/><text x="166" y="218" font-family="sans-serif" font-weight="900" font-size="28" fill="#fff">←3</text></g>
+</svg>
