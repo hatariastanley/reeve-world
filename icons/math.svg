@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="mathTile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c6ff4a"/>
+      <stop offset="1" stop-color="#7dbd12"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#1b2a4a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="12" y="16" width="44" height="44" rx="10" fill="#23e6d5"/>
+    <path d="M34 27 L34 49 M23 38 L45 38" fill="none" stroke="#1b2a4a" stroke-width="8"/>
+    <rect x="64" y="16" width="44" height="44" rx="10" fill="#ff7cc4"/>
+    <path d="M76 28 L96 48 M96 28 L76 48" fill="none" stroke="#1b2a4a" stroke-width="8"/>
+    <rect x="12" y="68" width="44" height="44" rx="10" fill="#ffe066"/>
+    <path d="M23 79 L45 79" fill="none" stroke="#1b2a4a" stroke-width="8"/>
+    <rect x="64" y="68" width="44" height="44" rx="10" fill="url(#mathTile)"/>
+    <path d="M86 77 L89 85 L97 85 L91 90 L93 99 L86 94 L79 99 L81 90 L75 85 L83 85 Z" fill="#ffffff" stroke="#1b2a4a" stroke-width="3"/>
+  </g>
+</svg>

@@ -15,10 +15,23 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const mins = s => s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`;
 
 /* ---------- saved on this device only ---------- */
-const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, races: {}, escaped: [] });
+const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, races: {}, escaped: [], math: null });
 let db = fresh();
-try { db = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* private mode or damaged data: start fresh */ }
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+    db = Object.assign(fresh(), saved);
+    if (!Array.isArray(db.likes)) db.likes = null;
+    if (!Array.isArray(db.hist)) db.hist = [];
+    db.hist = db.hist.filter(h => h && typeof h === "object").map(h => ({ ...h, missed: Array.isArray(h.missed) ? h.missed : [] }));
+    const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    db.ratings = obj(db.ratings); db.races = obj(db.races);
+    if (!Array.isArray(db.escaped)) db.escaped = [];
+    if (typeof db.lock !== "boolean") db.lock = true;
+  }
+} catch { /* private mode or damaged data: start fresh */ }
 delete db.code; delete db.outbox;
+db.math = window.MATH_GAME.clean(db.math);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
 
 /* ---------- picking stories ---------- */
@@ -52,7 +65,7 @@ function picks(n, skip) {
 /* ---------- views ---------- */
 let filter = "all", run = null, stopRace = null, room = null;
 function show(html, focus = true) {
-  stopVoice(); stopRace?.(); stopRace = room = null; app.innerHTML = html; window.scrollTo(0, 0);
+  stopVoice(); window.MATH_GAME.stop(); stopRace?.(); stopRace = room = null; app.innerHTML = html; window.scrollTo(0, 0);
   if (focus) { const h = app.querySelector("h1,h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 }
 let toastT;
@@ -79,14 +92,14 @@ const readToday = () => db.hist.some(h => h.level !== "no" && new Date(h.at).toD
 const locked = () => db.lock && !readToday();
 const APPS = {
   stories: ["📚", "Stories", "Dinos, cars, space and more"], bible: ["📖", "Bible Stories", "Brave heroes and big promises"], geo: ["🌍", "Around the World", "26 countries to explore"],
-  race: ["🏎️", "Turbo Racer", "Three wild race tracks"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
+  race: ["🏎️", "Turbo Racer", "Three wild race tracks"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], math: ["🧮", "Math Quest", "Climb the number trail"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
 };
 const APP_ICONS = {
   stories: "icons/stories.svg", bible: "icons/bible.svg", geo: "icons/geo.svg",
-  race: "icons/race.svg", escape: "icons/escape.svg", capitals: "icons/capitals.svg", stickers: "icons/stickers.svg"
+  race: "icons/race.svg", escape: "icons/escape.svg", math: "icons/math.svg", capitals: "icons/capitals.svg", stickers: "icons/stickers.svg"
 };
 
-const GATED = ["race", "escape"];
+const GATED = ["race", "escape", "math"];
 const appRow = k => {
   const [, n, d] = APPS[k], shut = GATED.includes(k) && locked();
   return `<button class="app" data-do="app" data-id="${k}">
@@ -109,12 +122,13 @@ function home() {
     ${db.lock ? `<p class="goal${readToday() ? " won" : ""}">${readToday() ? "🔓 <b>Games are open for today!</b> Great reading." : "🔒 <b>Read one story and do its quiz</b> to open the games today."}</p>` : ""}
     <button class="feature ${s.topic}" data-do="open" data-id="${s.id}"><img src="img/${s.id}.jpg" alt=""><span class="feature-text"><small>TODAY'S STORY</small><b>${s.emoji} ${esc(s.title)}</b><span>${esc(why)}</span></span><span class="get">READ</span></button>
     <div class="kinder-section shelf">${kindergartenRow()}</div>
-    <div class="shelves">${shelf("Read and explore", ["stories", "bible", "geo"])}${shelf("Games", ["race", "escape", "capitals"])}</div>${shelf("My stuff", ["stickers"])}
+    <div class="shelves">${shelf("Read and explore", ["stories", "bible", "geo"])}${shelf("Games", ["race", "escape", "math", "capitals"])}</div>${shelf("My stuff", ["stickers"])}
     <footer><button class="btn ghost small" data-do="likes">💜 Change what I like</button><button class="btn ghost small" data-do="grown">🔒 Grown-ups</button></footer>`);
 }
 function openApp(k) {
-  if (GATED.includes(k) && locked()) { openSheet(`<h2>🔒 Read first, then play!</h2><p>Read one story and finish its quiz. Then the games open for the rest of the day.</p><p>Take your time. Zooming through the pages doesn't count!</p><button class="btn" data-do="goRead">📚 Pick a story</button>`, "Not now"); return; }
+  if (GATED.includes(k) && locked()) { openSheet(`<h2>🔒 Read first, then play!</h2><p>Read one story and finish its quiz. Then the games open for the rest of the day.</p><p>Take your time. Zooming through the pages doesn't count!</p><div class="row"><button class="btn" data-do="goRead">📚 Pick a story</button></div>`, "Not now"); return; }
   if (k === "capitals") return startGame();
+  if (k === "math") { enter("space", "math"); return mathMenu(); }
   enter("space", k); spaceView(k);
 }
 const backBar = `<div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div>`;
@@ -142,6 +156,7 @@ function startRace(track) {
       <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
   } });
 }
+const mathMenu = () => window.MATH_GAME.start(app, db.math, save);
 /* ---------- escape rooms ---------- */
 function escapeMenu() {
   show(`${backBar}<h1 class="logo space-logo">🗝️ Escape Rooms</h1><div class="checker"></div><p class="sub">Search the room, solve the puzzles and get out!</p><div class="doors">${Object.entries(ESCAPE.ROOMS).map(([k, r]) => `<button class="door" style="--c:${r.color}" data-do="room" data-id="${k}"><span class="big-e" aria-hidden="true">${r.emoji}</span><span><b>${esc(r.name)}</b>${db.escaped.includes(k) ? "✓ You escaped! Play again?" : "Can you get out?"}</span></button>`).join("")}</div>`);
@@ -166,7 +181,8 @@ function drawAll() {
 const inSpace = t => ALL.filter(s => s.topic === t);
 function spaceView(t) {
   run = null;
-  const own = { stories: storiesView, stickers: stickersView, race: raceMenu, escape: escapeMenu }[t]; if (own) return own();
+  const own = { stories: storiesView, stickers: stickersView, race: raceMenu, escape: escapeMenu, math: mathMenu }[t]; if (own) return own();
+  if (!SPACES[t]) return home();
   const [e, n, d] = SPACES[t], list = inSpace(t);
   const groups = t === "geo" ? [...new Set(list.map(s => G[s.id].continent))].map(c => [c, list.filter(s => G[s.id].continent === c)]) : [["", list]];
   show(`<div class="${t}"><div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div><h1 class="logo space-logo">${e} ${n}</h1><div class="checker"></div><p class="sub">${d}</p>
@@ -234,7 +250,12 @@ function voice(btn) {
   u.onerror = () => { if (no !== voiceNo) return; voiceOn = false; btn.textContent = "🔊 Read to me"; toast("Reading aloud isn't working on this device."); };
   voiceOn = true; btn.textContent = "⏹ Stop"; speechSynthesis.speak(u);
 }
-function openSheet(html, ok = "OK") { sheet.innerHTML = html + `<button class="btn small" data-do="close">${ok}</button>`; sheet.showModal(); }
+function openSheet(html, ok = "OK") {
+  const btn = `<button class="btn small" data-do="close" aria-label="Close">${ok}</button>`;
+  sheet.innerHTML = html;
+  (sheet.querySelector(".row") || sheet).insertAdjacentHTML("beforeend", btn);
+  sheet.showModal();
+}
 
 /* ---------- quiz ---------- */
 function quizView() {
@@ -272,7 +293,7 @@ function report(r) {
   db.hist.push(h); db.hist = db.hist.slice(-300); save();
 }
 const summary = h => [`Story: ${byId(h.id)?.title || h.id}`, `Reading check: ${h.text} (${mins(h.secs)})`,
-  h.heard ? `Listened to ${h.heard} page${h.heard > 1 ? "s" : ""} read aloud` : "", h.missed.length ? `Missed at first: ${h.missed.join(" / ")}` : ""].filter(Boolean).join("\n");
+  h.heard ? `Listened to ${h.heard} page${h.heard > 1 ? "s" : ""} read aloud` : "", Array.isArray(h.missed) && h.missed.length ? `Missed at first: ${h.missed.join(" / ")}` : ""].filter(Boolean).join("\n");
 function endView() {
   const again = finished(run.s.id), rated = db.ratings[run.s.id], was = locked(), from = history.state?.space;
   report(run);
@@ -282,7 +303,7 @@ function endView() {
   show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>${again ? "You read it again!" : "You won a sticker!"}</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
     <p class="wow"><b>🤯 Wow fact:</b> ${esc(s.wow)}</p><p><b>How was this story?</b></p>
     <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="${k === rated}"${k === rated ? ` style="background:var(--lime)"` : ""}>${l}</button>`).join("")}</div></article>
-    ${opened ? `<div class="goal won"><b>🔓 You opened the games for today!</b><div class="row"><button class="btn" data-do="play" data-id="race">🏎️ Race</button><button class="btn" data-do="play" data-id="escape">🗝️ Escape</button></div></div>` : was ? `<p class="goal">🔒 That was super fast! Read a story slowly, or press <b>Read to me</b>, to open the games.</p>` : ""}
+    ${opened ? `<div class="goal won"><b>🔓 You opened the games for today!</b><div class="row"><button class="btn" data-do="play" data-id="race">🏎️ Race</button><button class="btn" data-do="play" data-id="escape">🗝️ Escape</button><button class="btn" data-do="play" data-id="math">🧮 Math Quest</button></div></div>` : was ? `<p class="goal">🔒 That was super fast! Read a story slowly, or press <b>Read to me</b>, to open the games.</p>` : ""}
     <section id="more"></section><footer><button class="btn" data-do="exit">${APPS[from] ? `${APPS[from][0]} ${APPS[from][1]}` : "🏠 Home"}</button></footer></div>`);
   drawMore();
 }
@@ -297,15 +318,16 @@ function drawMore() { document.getElementById("more").innerHTML = `<h2>What's ne
 function gate() {
   const a = 12 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
   openSheet(`<h2>Grown-ups only</h2><p>What is ${a} × ${b}?</p><input id="gate" inputmode="numeric" autocomplete="off" aria-label="Answer" data-ans="${a * b}">`);
-  sheet.querySelector(".btn").dataset.do = "gateOk"; document.getElementById("gate").focus();
+  const ok = sheet.querySelector(".btn"); ok.dataset.do = "gateOk"; ok.setAttribute("aria-label", "Check answer"); document.getElementById("gate").focus();
 }
 function grown() {
   enter("grown"); run = null;
-  show(`<div class="top"><h1 style="font-size:1.5rem">For grown-ups</h1><button class="btn ghost small" data-do="exit">✕ Close</button></div>
+  show(`<div class="top"><h1 style="font-size:1.5rem">For grown-ups</h1><button class="btn ghost small" data-do="exit" aria-label="Close grown-ups">✕ Close</button></div>
     <div class="panel"><h2>Reading log</h2>${db.hist.length ? `<ul class="log">${db.hist.slice(-40).reverse().map(h => `<li><b>${h.score}/${h.total} · ${esc(byId(h.id)?.title || h.id)}</b><small>${new Date(h.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small><small style="white-space:pre-line">${esc(summary(h).split("\n").slice(1).join("\n"))}</small></li>`).join("")}</ul>` : "<p>No stories finished yet.</p>"}
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
-    <div class="panel"><h2>Reading lock</h2><p>${db.lock ? "<b>On.</b> The racing game and escape rooms open after he reads one story and does its quiz. They lock again the next day. A rushed story doesn't count." : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
-    <div class="panel"><h2>About</h2><p>Reading history stays on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
+    <div class="panel"><h2>Reading lock</h2><p>${db.lock ? "<b>On.</b> The games open after he reads one story and does its quiz. They lock again the next day. A rushed story doesn't count." : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
+    <div class="panel"><h2>Math Quest</h2><p>Level <b>${db.math.level + 1}</b> of ${window.MATH_GAME.LEVELS.length} (best: ${db.math.best + 1}) · ⭐ ${db.math.stars} stars · ${db.math.rounds} rounds · ${db.math.correct}/${db.math.answered} right. The level climbs after 3 right in a row and drops back after a miss.</p></div>
+    <div class="panel"><h2>About</h2><p>Reading history and Math Quest progress stay on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
 /* ---------- events ---------- */
@@ -334,12 +356,17 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-do]"
 sheet.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "gate") { e.preventDefault(); actions.gateOk(); } });
 window.addEventListener("popstate", () => {
   const wasOpen = sheet.open; if (wasOpen) sheet.close();
-  if (!leaving && run && (wasOpen || (run.reading && run.page))) {
+  if (!leaving && run && (wasOpen || !run.reading || run.page)) {
     enter("story");
-    if (!wasOpen) { run.page--; pageView(); }
+    if (!wasOpen) {
+      if (run.reading) run.page--; else { run.reading = true; run.q = 0; }
+      pageView();
+    }
     return;
   }
-  leaving = false; history.state?.inside === "space" ? spaceView(history.state.space) : home();
+  leaving = false;
+  const state = history.state;
+  state?.inside === "space" ? spaceView(state.space) : home();
 });
 window.addEventListener("pagehide", stopVoice);
 if (history.state?.inside) history.replaceState(null, "");
