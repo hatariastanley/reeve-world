@@ -2,6 +2,7 @@
   "use strict";
 
   var TOPICS = ["abc", "read", "count", "colors", "shapes", "patterns"];
+  var GAME_KEYS = ["rocket", "safari", "bubbles", "builder"];
   var TOPIC_LABELS = {
     abc: "ABC",
     read: "Read",
@@ -40,14 +41,89 @@
   var audioEl = null;
   var speechToken = 0;
   var current = null;
+  var leaveHooks = [];
+
+  function onLeave(fn) {
+    if (typeof fn === "function") leaveHooks.push(fn);
+  }
+  function runLeaving() {
+    var hooks = leaveHooks;
+    leaveHooks = [];
+    hooks.forEach(function (fn) {
+      try { fn(); } catch (err) { /* ignore */ }
+    });
+    if (window.COACH) { try { window.COACH.cleanup(); } catch (err) { /* ignore */ } }
+    if (window.GAMES) { try { window.GAMES.cleanup(); } catch (err) { /* ignore */ } }
+    stopAllSound();
+  }
+  function mount(screen) {
+    app.replaceChildren(screen);
+  }
+  function otherProfile(profile) {
+    return profile === "fox" ? "whale" : "fox";
+  }
 
   /* ---------- Storage ---------- */
 
+  function capInt(value, min, max, fallback) {
+    if (!Number.isSafeInteger(value)) return fallback;
+    return Math.max(min, Math.min(max, value));
+  }
+
   function defaultState() {
+    var games = {};
+    GAME_KEYS.forEach(function (k) { games[k] = { stars: 0, plays: 0, bestCombo: 0 }; });
     return {
       stars: 0,
-      progress: { abc: 0, read: 0, count: 0, colors: 0, shapes: 0, patterns: 0 }
+      progress: { abc: 0, read: 0, count: 0, colors: 0, shapes: 0, patterns: 0 },
+      stickers: 0,
+      coach: {
+        level: 0, round: 0, streak: 0, done: 0, stars: 0,
+        sessions: 0, sessionCount: 0, reviews: 0, bestLevel: 0,
+        mic: false, lastSessionDay: ""
+      },
+      games: games,
+      turns: 0
     };
+  }
+
+  function cleanState(parsed) {
+    var state = defaultState();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return state;
+    state.stars = capInt(parsed.stars, 0, 1000000, 0);
+    if (parsed.progress && typeof parsed.progress === "object" && !Array.isArray(parsed.progress)) {
+      TOPICS.forEach(function (t) {
+        state.progress[t] = capInt(parsed.progress[t], 0, 1000000, 0);
+      });
+    }
+    state.stickers = capInt(parsed.stickers, 0, 100000, 0);
+    state.turns = capInt(parsed.turns, 0, 1000000, 0);
+    if (parsed.coach && typeof parsed.coach === "object" && !Array.isArray(parsed.coach)) {
+      var maxLevel = window.COACH ? window.COACH.LEVELS.length - 1 : 9;
+      var c = parsed.coach;
+      state.coach.level = capInt(c.level, 0, maxLevel, 0);
+      state.coach.round = capInt(c.round, 0, 999, 0);
+      state.coach.streak = capInt(c.streak, 0, 2, 0);
+      state.coach.done = capInt(c.done, 0, 1000000, 0);
+      state.coach.stars = capInt(c.stars, 0, 1000000, 0);
+      state.coach.sessions = capInt(c.sessions, 0, 100000, 0);
+      state.coach.sessionCount = capInt(c.sessionCount, 0, 7, 0);
+      state.coach.reviews = capInt(c.reviews, 0, 1000000, 0);
+      state.coach.bestLevel = capInt(c.bestLevel, 0, maxLevel, 0);
+      state.coach.mic = c.mic === true;
+      state.coach.lastSessionDay = typeof c.lastSessionDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.lastSessionDay) ? c.lastSessionDay : "";
+    }
+    if (parsed.games && typeof parsed.games === "object" && !Array.isArray(parsed.games)) {
+      GAME_KEYS.forEach(function (k) {
+        var g = parsed.games[k];
+        if (g && typeof g === "object" && !Array.isArray(g)) {
+          state.games[k].stars = capInt(g.stars, 0, 1000000, 0);
+          state.games[k].plays = capInt(g.plays, 0, 100000, 0);
+          state.games[k].bestCombo = capInt(g.bestCombo, 0, 100000, 0);
+        }
+      });
+    }
+    return state;
   }
 
   function loadState(profile) {
@@ -65,16 +141,13 @@
     }
     try {
       var parsed = JSON.parse(raw);
-      var state = defaultState();
-      state.stars = Number.isSafeInteger(parsed.stars) && parsed.stars >= 0 ? parsed.stars : 0;
-      if (parsed.progress && typeof parsed.progress === "object") {
-        TOPICS.forEach(function (t) {
-          var solved = parsed.progress[t];
-          state.progress[t] = Number.isSafeInteger(solved) && solved >= 0 ? solved : 0;
-        });
-      }
+      var state = cleanState(parsed);
+      // Rewrite damaged or legacy records so bad data never lingers.
+      var canonical = JSON.stringify(state);
+      if (raw !== canonical) saveState(profile, state);
       return state;
     } catch (err) {
+      saveState(profile, defaultState());
       return defaultState();
     }
   }
@@ -193,6 +266,20 @@
     }
     if (parts[0] === "topic" && parts[1] && Object.prototype.hasOwnProperty.call(PROFILES, parts[1]) && parts[2] && TOPICS.indexOf(parts[2]) !== -1) {
       return { view: "topic", profile: parts[1], topic: parts[2] };
+    }
+    if (parts[0] === "coach") {
+      return parts[1] && Object.prototype.hasOwnProperty.call(PROFILES, parts[1])
+        ? { view: "coach", profile: parts[1] } : { view: "coach" };
+    }
+    if (parts[0] === "games") {
+      return parts[1] && Object.prototype.hasOwnProperty.call(PROFILES, parts[1])
+        ? { view: "games", profile: parts[1] } : { view: "games" };
+    }
+    if (parts[0] === "game" && parts[1] && Object.prototype.hasOwnProperty.call(PROFILES, parts[1]) && parts[2] && GAME_KEYS.indexOf(parts[2]) !== -1) {
+      return { view: "game", profile: parts[1], game: parts[2] };
+    }
+    if (parts[0] === "grownups") {
+      return { view: "grownups", profile: parts[1] && Object.prototype.hasOwnProperty.call(PROFILES, parts[1]) ? parts[1] : "fox" };
     }
     return { view: "chooser" };
   }
@@ -313,8 +400,16 @@
 
   /* ---------- Views ---------- */
 
-  function renderChooser() {
-    stopAllSound();
+  function renderChooser(route) {
+    runLeaving();
+    if (route && route.view === "coach") {
+      window.setTimeout(function () {
+        var next = window.location.hash;
+        if (next === "#/coach" || next === "" || next === "#/") {
+          speak("Choose who is reading today!");
+        }
+      }, 160);
+    }
     var profiles = el("div", { class: "profiles" }, Object.keys(PROFILES).map(function (key) {
       var p = PROFILES[key];
       var state = loadState(key);
@@ -322,7 +417,7 @@
         class: "profile-card " + key,
         type: "button",
         "aria-label": "Play as " + p.name + ", " + state.stars + " stars",
-        onclick: function () { go("#/home/" + key); }
+        onclick: function () { go((route && route.view === "coach" ? "#/coach/" : "#/home/") + key); }
       }, [
         el("div", { class: "art" }, [
           el("img", { src: p.icon, alt: "" })
@@ -336,20 +431,22 @@
     }));
 
     var screen = el("div", { class: "screen chooser" }, [
-      el("h1", { text: "Little Explorers" }),
-      el("p", { class: "subtitle", text: "Who is playing today?" }),
+      el("h1", { text: route && route.view === "coach" ? "Reading Coach" : "Little Explorers" }),
+      el("p", { class: "subtitle", text: route && route.view === "coach" ? "Who is reading today?" : "Who is playing today?" }),
       profiles,
       el("a", { class: "world-link", href: "../" }, [
         el("span", { text: "Reeve's World" })
       ])
     ]);
-    app.replaceChildren(screen);
+    mount(screen);
   }
 
   function renderHome(profile) {
-    stopAllSound();
+    runLeaving();
     var p = PROFILES[profile];
     var state = loadState(profile);
+    var other = otherProfile(profile);
+    var coachLevel = window.COACH ? state.coach.level + 1 : 1;
 
     var header = el("div", { class: "home-header" }, [
       el("div", { class: "avatar" }, [
@@ -364,11 +461,40 @@
         el("span", { text: String(state.stars) })
       ]),
       el("button", {
-        class: "icon-btn ghost",
+        class: "icon-btn ghost turn-btn",
         type: "button",
-        "aria-label": "Switch player",
-        onclick: function () { go("#/"); }
-      }, ["Switch"])
+        "aria-label": "Take turns: switch to " + PROFILES[other].name,
+        onclick: function () { go("#/home/" + other); }
+      }, ["🔄 Take Turns"])
+    ]);
+
+    var featured = el("div", { class: "featured-row" }, [
+      el("button", {
+        class: "feature-card feature-coach",
+        type: "button",
+        onclick: function () { go("#/coach/" + profile); }
+      }, [
+        el("div", { class: "tile-art" }, [el("img", { src: "../icons/coach.svg", alt: "" })]),
+        el("div", { class: "feature-info" }, [
+          el("b", { text: "📖 Reading Coach" }),
+          el("span", { text: "Sound to Word · Level " + coachLevel + " · 8 smooth blends a day" }),
+          el("small", { text: "Pure sounds → digraphs → vowel teams → little books" })
+        ]),
+        el("span", { class: "feature-go", text: "Play →" })
+      ]),
+      el("button", {
+        class: "feature-card arcade-card",
+        type: "button",
+        onclick: function () { go("#/games/" + profile); }
+      }, [
+        el("div", { class: "tile-art" }, [el("img", { src: "../icons/rocket.svg", alt: "" })]),
+        el("div", { class: "feature-info" }, [
+          el("b", { text: "🕹️ Arcade Games" }),
+          el("span", { text: "Word Rocket · Sound Safari · Bubble Count · Shape Builder" }),
+          el("small", { text: "Stars, combos, stickers and Take Turns!" })
+        ]),
+        el("span", { class: "feature-go", text: "Play →" })
+      ])
     ]);
 
     var tiles = el("div", { class: "tiles" }, TOPICS.map(function (topic) {
@@ -387,13 +513,87 @@
       ]);
     }));
 
-    var screen = el("div", { class: "screen home" }, [header, tiles]);
-    app.replaceChildren(screen);
+    var footer = el("div", { class: "home-footer" }, [
+      el("button", {
+        class: "world-link",
+        type: "button",
+        onclick: function () { go("#/grownups/" + profile); }
+      }, [el("span", { text: "🔒 Grown-ups: Reading progress" })]),
+      el("a", { class: "world-link", href: "../" }, [
+        el("span", { text: "Reeve's World" })
+      ])
+    ]);
+
+    var screen = el("div", { class: "screen home" }, [header, featured, tiles, footer]);
+    mount(screen);
     speak("Pick a place to explore.");
   }
 
+  function renderGamesMenu(profile) {
+    runLeaving();
+    var p = PROFILES[profile];
+    var state = loadState(profile);
+    var other = otherProfile(profile);
+    var items = window.GAMES.LIST.map(function (g) {
+      var rec = state.games[g.key];
+      return el("button", {
+        class: "tile " + g.className + " game-tile",
+        type: "button",
+        "aria-label": g.name + ", " + rec.stars + " stars",
+        onclick: function () { go("#/game/" + profile + "/" + g.key); }
+      }, [
+        el("div", { class: "tile-art" }, [el("img", { src: g.icon, alt: "" })]),
+        el("div", { class: "tile-label", text: g.name }),
+        el("div", { class: "tile-progress", text: rec.stars + " ⭐ · played " + rec.plays + "×" })
+      ]);
+    });
+    var topbar = el("div", { class: "topbar" }, [
+      el("button", { class: "icon-btn ghost", type: "button", onclick: function () { go("#/home/" + profile); } }, ["Home"]),
+      el("button", { class: "icon-btn ghost turn-btn", type: "button", onclick: function () { go("#/home/" + other); } }, ["🔄 Take Turns"]),
+      el("div", { class: "spacer" }),
+      el("div", { class: "pill", "aria-label": state.stars + " stars" }, [makeStarSvg(), el("span", { text: String(state.stars) })]),
+      el("div", { class: "avatar" }, [el("img", { src: p.icon, alt: "" })])
+    ]);
+    var screen = el("div", { class: "screen home games-menu" }, [
+      topbar,
+      el("h2", { class: "menu-title", text: "Little Explorers Arcade" }),
+      el("p", { class: "menu-sub", text: "Pick a game, earn stars and stickers, then take turns!" }),
+      el("div", { class: "tiles" }, items)
+    ]);
+    mount(screen);
+  }
+
+  function renderGrownups(profile) {
+    runLeaving();
+    var state = loadState(profile);
+    var panel = el("div", { class: "grownup-panel" });
+    panel.appendChild(el("h2", { text: "Little Explorers — Grown-ups" }));
+    panel.appendChild(el("p", { text: "Everything is stored only on this device in twins-fox and twins-whale. No microphone audio is recorded or sent anywhere." }));
+    Object.keys(PROFILES).forEach(function (key) {
+      var st = loadState(key);
+      var box = el("div", { class: "grownup-profile" }, [
+        el("h3", { text: PROFILES[key].name + " · ⭐ " + st.stars + " stars · " + st.stickers + " stickers" }),
+        el("p", { text: "Reading Coach: " + (window.COACH ? window.COACH.summary(key) : "") }),
+        el("p", { text: "Arcade: " + (window.GAMES ? window.GAMES.summary(key) : "") }),
+        el("p", { text: "Lessons: " + TOPICS.map(function (t) { return TOPIC_LABELS[t] + " " + st.progress[t]; }).join(" · ") })
+      ]);
+      panel.appendChild(box);
+    });
+    panel.appendChild(el("button", {
+      class: "icon-btn primary",
+      type: "button",
+      onclick: function () { go("#/home/" + profile); }
+    }, ["Back to Little Explorers"]));
+    mount(el("div", { class: "screen grownups" }, [
+      el("div", { class: "topbar" }, [
+        el("button", { class: "icon-btn ghost", type: "button", onclick: function () { go("#/home/" + profile); } }, ["Home"])
+      ]),
+      panel
+    ]));
+  }
+
   function renderTopic(profile, topic) {
-    stopAllSound();
+    runLeaving();
     window.scrollTo(0, 0);
     var p = PROFILES[profile];
     var state = loadState(profile);
@@ -493,7 +693,7 @@
       choicesEl,
       feedback
     ]);
-    app.replaceChildren(screen);
+    mount(screen);
 
     var pendingToken = speechToken;
     window.setTimeout(function () {
@@ -564,7 +764,7 @@
   }
 
   function renderCelebration(profile, topic) {
-    stopAllSound();
+    runLeaving();
     window.scrollTo(0, 0);
     var p = PROFILES[profile];
     var state = loadState(profile);
@@ -607,7 +807,7 @@
         }, ["Home"])
       ])
     ]);
-    app.replaceChildren(screen);
+    mount(screen);
     speak(set.size === SET_SIZE ? "You did it! Five stars!" : "You did it!");
   }
 
@@ -619,8 +819,20 @@
       renderHome(route.profile);
     } else if (route.view === "topic") {
       renderTopic(route.profile, route.topic);
+    } else if (route.view === "coach") {
+      if (route.profile) {
+        window.COACH.render(route.profile);
+      } else {
+        renderChooser(route);
+      }
+    } else if (route.view === "games") {
+      renderGamesMenu(route.profile);
+    } else if (route.view === "game") {
+      window.GAMES.render(route.profile, route.game);
+    } else if (route.view === "grownups") {
+      renderGrownups(route.profile);
     } else {
-      renderChooser();
+      renderChooser(route);
     }
     try {
       window.scrollTo(0, 0);
@@ -629,11 +841,20 @@
     }
   }
 
+  window.TWINS = {
+    PROFILES: PROFILES, GAME_KEYS: GAME_KEYS,
+    load: loadState, save: saveState, clean: cleanState, defaultState: defaultState,
+    go: go, mount: mount, onLeave: onLeave, otherProfile: otherProfile,
+    stopAllSound: stopAllSound, speak: speak, localSpeech: localSpeech,
+    playClip: playClip, playSound: playSound,
+    el: el, makeStarSvg: makeStarSvg, makeSpeakerSvg: makeSpeakerSvg
+  };
+
   window.addEventListener("hashchange", render);
-  window.addEventListener("beforeunload", stopAllSound);
+  window.addEventListener("beforeunload", runLeaving);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) {
-      stopAllSound();
+      runLeaving();
     }
   });
 

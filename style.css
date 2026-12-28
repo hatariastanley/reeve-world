@@ -157,9 +157,13 @@ input{min-height:52px;padding:8px 14px;border:3px solid var(--ink);border-radius
 @media(max-width:380px){.app{gap:10px}.icon{width:60px;height:60px;font-size:2rem}}
 
 .icon img{width:88%;height:88%;object-fit:contain}
-.app-kinder{text-decoration:none}
+.kinder-cards{display:grid;gap:0 28px}
+.app-kinder,.app-coach{text-decoration:none}
 .app-kinder .icon{--a:#ffdb9a;--b:#ee8650}
+.app-coach .icon{--a:#ffe9a8;--b:#e29c1a}
 .kinder-section{margin:16px 0}
+@media(min-width:760px){.kinder-cards{grid-template-columns:1fr 1fr}}
+@media(max-width:380px){.app-text b{font-size:1.05rem}}
 
 /* Math Quest */
 .i-math{--a:#c6ff4a;--b:#1a9c8f}

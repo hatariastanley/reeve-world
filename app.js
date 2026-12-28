@@ -139,11 +139,18 @@ const appRow = k => {
     <span class="get${shut ? " shut" : ticket ? " tickets" : ""}">${shut ? "Locked" : ticket ? `🎟️ ${db.plays}` : "Open"}</span>
   </button>`;
 };
-const kindergartenRow = () => `<a class="app app-kinder" href="explore/">
-  <span class="icon"><img src="icons/fox.svg" alt=""></span>
-  <span class="app-text"><b>Little Explorers</b><span>Kindergarten games</span></span>
-  <span class="get">Open</span>
-</a>`;
+const kindergartenRow = () => `<div class="kinder-cards">
+  <a class="app app-coach" href="explore/#/coach">
+    <span class="icon"><img src="icons/coach.svg" alt=""></span>
+    <span class="app-text"><b>Reading Coach · Sound to Word</b><span>Pure sounds, smooth blending, letters to little books</span></span>
+    <span class="get">Open</span>
+  </a>
+  <a class="app app-kinder" href="explore/">
+    <span class="icon"><img src="icons/fox.svg" alt=""></span>
+    <span class="app-text"><b>Little Explorers</b><span>Fox &amp; Whale: Word Rocket, Sound Safari, Bubble Count, Shape Builder</span></span>
+    <span class="get">Open</span>
+  </a>
+</div>`;
 const shelf = (title, keys) => `<section><h2>${title}</h2><div class="shelf">${keys.map(appRow).join("")}</div></section>`;
 function home() {
   run = null;
@@ -343,6 +350,18 @@ function nextUp() {
 function drawMore() { document.getElementById("more").innerHTML = `<h2>What's next?</h2><div class="grid">${nextUp().map(p => card(p.s, p.why)).join("")}</div>`; }
 
 /* ---------- grown-ups ---------- */
+function twinsSummary() {
+  const num = (v, max) => Number.isSafeInteger(v) && v >= 0 ? Math.min(v, max) : 0;
+  return ["fox", "whale"].map((key) => {
+    let raw = null;
+    try { raw = localStorage.getItem("twins-" + key); } catch (err) { /* ignore */ }
+    let s = {};
+    try { s = JSON.parse(raw) || {}; } catch (err) { s = {}; }
+    const c = s.coach && typeof s.coach === "object" ? s.coach : {};
+    const name = key === "fox" ? "Fox" : "Whale";
+    return `<p><b>${name}</b>: ⭐ ${num(s.stars, 1e6)} stars, ${num(s.stickers, 1e5)} stickers; Reading Coach level ${num(c.level, 9) + 1}, ${num(c.done, 1e6)} smooth-blending rounds, ${num(c.sessions, 1e5)} daily sessions, ${num(c.reviews, 1e6)} gentle reviews; arcade plays ${["rocket", "safari", "bubbles", "builder"].reduce((n, k) => n + num(s.games && s.games[k] && s.games[k].plays, 1e5), 0)}.</p>`;
+  }).join("") + `<p>Saved only in this browser under <code>twins-fox</code> and <code>twins-whale</code>. Microphone audio is never recorded or sent anywhere.</p>`;
+}
 function gate() {
   const a = 12 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
   openSheet(`<h2>Grown-ups only</h2><p>What is ${a} × ${b}?</p><input id="gate" inputmode="numeric" autocomplete="off" aria-label="Answer" data-ans="${a * b}">`);
@@ -356,6 +375,7 @@ function grown() {
     <div class="panel"><h2>Reading lock</h2><p>${db.lock ? `<b>On.</b> Each story that passes the reading check earns ${PLAYS_PER_STORY} game plays (up to ${MAX_PLAYS} saved). Each game session uses 1 play. <b>${db.plays} play${db.plays === 1 ? "" : "s"} left.</b> A rushed story earns nothing.` : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
     <div class="panel"><h2>Math Quest</h2><p>Level <b>${db.math.level + 1}</b> of ${window.MATH_GAME.LEVELS.length} (best: ${db.math.best + 1}) · ⭐ ${db.math.stars} stars · ${db.math.rounds} rounds · ${db.math.correct}/${db.math.answered} right. The level climbs after 3 right in a row and drops back after a miss.</p></div>
     <div class="panel"><h2>Apex Kid Grand Prix</h2><p>${esc(window.RACE.summary(db))}</p></div>
+    <div class="panel"><h2>Little Explorers &amp; Reading Coach</h2>${twinsSummary()}</div>
     <div class="panel"><h2>About</h2><p>${esc(window.HIDEOUT_GAME.summary(db.hideout, db))}</p><p>Reading history, Math Quest progress, the garage racer and the hideout stay on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
