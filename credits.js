@@ -120,3 +120,21 @@ window.CREDITS = {
   "lic": "Public domain"
  }
 };
+// Original local SVG illustrations for the parallel stories in parallel-stories.js.
+Object.assign(window.CREDITS, {
+ "f1tires": { "art": true, "svg": true },
+ "monsterjump": { "art": true, "svg": true },
+ "electriccar": { "art": true, "svg": true },
+ "firstbike": { "art": true, "svg": true },
+ "bullettrain": { "art": true, "svg": true },
+ "oceanflight": { "art": true, "svg": true },
+ "speedboat": { "art": true, "svg": true },
+ "digger": { "art": true, "svg": true },
+ "mars_wheels": { "art": true, "svg": true },
+ "rally": { "art": true, "svg": true },
+ "seatbelt": { "art": true, "svg": true },
+ "roadsbridges": { "art": true, "svg": true },
+ "fastest_dino": { "art": true, "svg": true },
+ "robotarm": { "art": true, "svg": true },
+ "scooter_mystery": { "art": true, "svg": true }
+});

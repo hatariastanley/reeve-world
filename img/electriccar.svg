@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img">
+<defs>
+ <linearGradient id="s" x2="0" y2="1"><stop stop-color="#23b6d5"/><stop offset="1" stop-color="#8ceeff"/></linearGradient>
+ <linearGradient id="g" x2="0" y2="1"><stop stop-color="#2b2450"/><stop offset="1" stop-color="#14102b"/></linearGradient>
+</defs>
+<rect width="800" height="500" fill="url(#s)"/>
+<circle cx="665" cy="105" r="56" fill="#fff2a8" opacity=".92"/>
+<path d="M0 340 Q120 300 250 335 T520 325 T800 340 V500 H0Z" fill="url(#g)"/>
+
+
+
+<path d="M120 175 V415" stroke="#14102b" stroke-width="10" stroke-linecap="round"/>
+<rect x="100" y="205" width="58" height="96" rx="12" fill="#fff8ee" stroke="#14102b" stroke-width="6"/>
+<rect x="114" y="220" width="30" height="34" rx="5" fill="#c6ff4a"/><circle cx="129" cy="274" r="8" fill="#23e6d5"/>
+<path d="M158 250 Q215 250 235 290" fill="none" stroke="#c6ff4a" stroke-width="10" stroke-linecap="round"/>
+<path d="M245 345 L305 275 H515 L610 345 Z" fill="#6db8ff" stroke="#14102b" stroke-width="8" stroke-linejoin="round"/>
+<path d="M320 275 L360 225 H485 L535 275 Z" fill="#dff6ff" stroke="#14102b" stroke-width="7" stroke-linejoin="round"/>
+<rect x="355" y="290" width="90" height="34" rx="10" fill="#c6ff4a" stroke="#14102b" stroke-width="5"/>
+<path d="M475 300 L525 300" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+<g fill="#c6ff4a" stroke="#14102b" stroke-width="4"><path d="M420 120 l-18 32 h16 l-10 30 34-38 h-18 l12-24Z"/></g>
+<g><circle cx="325" cy="365" r="48" fill="#14102b" stroke="#14102b" stroke-width="4"/><circle cx="325" cy="365" r="29.759999999999998" fill="#fff8ee"/><circle cx="325" cy="365" r="11.52" fill="#23e6d5" stroke="#14102b" stroke-width="3"/></g><g><circle cx="555" cy="365" r="48" fill="#14102b" stroke="#14102b" stroke-width="4"/><circle cx="555" cy="365" r="29.759999999999998" fill="#fff8ee"/><circle cx="555" cy="365" r="11.52" fill="#23e6d5" stroke="#14102b" stroke-width="3"/></g>
+</svg>

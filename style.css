@@ -294,3 +294,25 @@ input{min-height:52px;padding:8px 14px;border:3px solid var(--ink);border-radius
 @media(min-width:760px){.g-detail{grid-template-columns:1.1fr 1fr;align-items:center}.g-big{height:200px}}
 @media(max-width:380px){.g-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.g-vehicle{padding:6px}.g-thumb canvas{height:62px}.g-hud{font-size:.78rem}.g-hud span{padding:2px 7px}.g-pads{gap:8px}.g-pads .pad{min-height:66px;font-size:1.6rem}.g-pads .fire{font-size:.95rem}.g-banner{font-size:1rem;padding:6px 12px}}
 @media(prefers-reduced-motion:reduce){.g-banner,.g-result .big{transition:none!important;animation:none!important}}
+
+/* Parallel stories & offline story maker */
+.ms-shelf{margin-top:30px;padding:18px;border-radius:24px;background:#241d47;border:3px solid #6d5fb3}
+.ms-shelf>h2{color:var(--lime)}
+.ms-box{margin-top:18px;padding:16px;border-radius:20px;background:var(--paper);color:var(--ink)}
+.ms-box h2{font-size:1.2rem;margin-bottom:10px}
+.ms-box .chip{color:var(--ink);border-color:#5a2fd6;font-size:.95rem;min-height:46px}
+.ms-box .chip[aria-pressed=true]{background:#5a2fd6;color:#fff}
+.ms-tag{display:inline-block;margin-left:6px;font:800 .8rem/1.3 Nunito,sans-serif;color:#5a2fd6;vertical-align:middle}
+.ms-heroes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.ms-hero{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:12px 8px;border:3px solid #6d5fb3;border-radius:18px;background:#efe8ff;color:var(--ink);font-size:.9rem;font-weight:900;line-height:1.2}
+.ms-hero.on{border-color:#5a2fd6;background:#c6ff4a;box-shadow:0 0 0 3px #5a2fd655}
+.ms-hero-e{font-size:2.1rem;line-height:1}
+.ms-load{text-align:center;padding:30px 0}
+.ms-spark{font-size:2rem;letter-spacing:.2em;margin-top:16px;animation:pop 1.2s ease-in-out infinite alternate}
+.ms-result{max-width:560px;margin:16px auto 0;padding:16px;border-radius:24px;background:var(--paper);color:var(--ink);text-align:center}
+.ms-result img{display:block;width:100%;height:auto;border-radius:16px;border:3px solid var(--ink)}
+.ms-result h2{font-size:1.3rem;margin:12px 0 4px}
+.ms-result .sub{color:#5d5575}
+.ms-result .row{justify-content:center}
+.ms-make-row{margin-top:20px}
+@media(prefers-reduced-motion:reduce){.ms-spark{animation:none!important}}
