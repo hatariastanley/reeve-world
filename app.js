@@ -94,7 +94,7 @@ const readToday = () => db.hist.some(h => h.level !== "no" && new Date(h.at).toD
 const locked = () => db.lock && !readToday();
 const APPS = {
   stories: ["📚", "Stories", "Dinos, cars, space and more"], bible: ["📖", "Bible Stories", "Brave heroes and big promises"], geo: ["🌍", "Around the World", "26 countries to explore"],
-  race: ["🏎️", "Garage Racer", "Pick a ride. Race 5 changing worlds"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], math: ["🧮", "Math Quest", "Climb the number trail"], hideout: ["🏝️", "Reeve's Hideout", "Your buddy and your island"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
+  race: ["🏎️", "Apex Kid Grand Prix", "Low chase-cam racing through 5 worlds"], escape: ["🗝️", "Escape Rooms", "Solve puzzles. Get out!"], math: ["🧮", "Math Quest", "Climb the number trail"], hideout: ["🏝️", "Reeve's Hideout", "Your buddy and your island"], capitals: ["🏆", "Capital City Game", "Guess five capital cities"], stickers: ["🌟", "Sticker Book", "See what you have won"]
 };
 const APP_ICONS = {
   stories: "icons/stories.svg", bible: "icons/bible.svg", geo: "icons/geo.svg",
@@ -316,7 +316,7 @@ function grown() {
       <p>The reading check uses time spent on each page. It is a good hint, not proof. Asking him to tell you the story is the best test.</p></div>
     <div class="panel"><h2>Reading lock</h2><p>${db.lock ? "<b>On.</b> The games open after he reads one story and does its quiz. They lock again the next day. A rushed story doesn't count." : "<b>Off.</b> The games are always open."}</p><button class="btn plain small" data-do="lock">${db.lock ? "Turn the lock off" : "Turn the lock on"}</button></div>
     <div class="panel"><h2>Math Quest</h2><p>Level <b>${db.math.level + 1}</b> of ${window.MATH_GAME.LEVELS.length} (best: ${db.math.best + 1}) · ⭐ ${db.math.stars} stars · ${db.math.rounds} rounds · ${db.math.correct}/${db.math.answered} right. The level climbs after 3 right in a row and drops back after a miss.</p></div>
-    <div class="panel"><h2>Garage Racer</h2><p>${esc(window.RACE.summary(db))}</p></div>
+    <div class="panel"><h2>Apex Kid Grand Prix</h2><p>${esc(window.RACE.summary(db))}</p></div>
     <div class="panel"><h2>About</h2><p>${esc(window.HIDEOUT_GAME.summary(db.hideout, db))}</p><p>Reading history, Math Quest progress, the garage racer and the hideout stay on this device. <a href="credits.html">Picture credits and sources</a></p><button class="btn plain small" data-do="wipe">Erase reading history</button></div>`);
 }
 
