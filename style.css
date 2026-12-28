@@ -196,3 +196,51 @@ input{min-height:52px;padding:8px 14px;border:3px solid var(--ink);border-radius
 .m-bad{border-left-color:#e0446f;background:#fff0f4}
 .m-tap{margin:10px 0;color:#5a2fd6;font-weight:800}
 @media(max-width:600px){.m-trail{grid-template-columns:repeat(5,1fr);gap:6px}.m-step{min-height:60px}}
+
+/* Reeve's Hideout */
+.i-hideout{--a:#8ceeff;--b:#23b6d5}
+.h-logo{color:var(--cyan);text-shadow:2px 2px 0 var(--pink)}
+.h-card,.h-stage,.h-pal{padding:18px;border-radius:24px;background:var(--paper);color:var(--ink)}
+.h-card{margin-top:18px}
+.h-card h2,.h-stage h2,.h-pal h2{font-size:1.25rem;margin-bottom:8px}
+.h-card h3{margin:14px 0 8px;font-size:.95rem;font-family:Nunito,sans-serif;font-weight:900;color:#5a2fd6}
+.h-card .sub,.h-stage .sub,.h-pal .sub{color:#5d5575}
+.h-name-ask label{display:block;font-weight:900;margin-bottom:8px}
+.h-name-ask .row{margin-top:0}
+.h-name-ask .btn.ghost{margin-top:8px}
+.h-who{margin:0 0 6px;font-weight:700;line-height:1.7}
+.h-who .btn{margin-left:8px}
+.h-return{margin:0 0 16px;padding:14px 18px;border-radius:18px;border:3px solid var(--lime);background:#24451f;color:#fff}
+.h-layout{display:grid;gap:18px}
+.h-frame{padding:6px;border-radius:18px;background:#2b2450;border:3px solid var(--cyan)}
+.h-plot{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));aspect-ratio:1;width:100%;max-width:460px;margin:auto;overflow:hidden;border-radius:12px;background:#3cb8e6}
+.h-cell{min-width:0;padding:0;border:1px solid #14102b55;border-radius:0;background:#3cb8e6;touch-action:manipulation}
+.h-cell svg{display:block;width:100%;height:100%}
+.h-cell.wet:hover{filter:brightness(1.08)}
+.h-cell:focus-visible{outline:3px solid var(--lime);outline-offset:-2px;z-index:2}
+.h-gift{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(1rem,5vw,1.5rem);filter:drop-shadow(0 2px 2px #0007);animation:pop .5s ease-out}
+.h-buddy{position:absolute;left:calc(var(--bx) * 10%);top:calc(var(--by) * 10%);width:10%;height:10%;display:grid;place-items:center;pointer-events:none;z-index:1;transition:left .34s ease,top .34s ease}
+.h-buddy .h-art{width:136%;height:136%;filter:drop-shadow(0 3px 2px #0007)}
+.h-status{margin:12px 0 4px;font-weight:800;color:#5a2fd6}
+.h-hint{margin:0 0 12px;font-size:.9rem;color:#5d5575}
+.h-palette,.h-chips,.h-species,.h-colors{display:flex;flex-wrap:wrap;gap:8px}
+.h-swatch{flex:1 1 74px;min-width:68px;max-width:108px;padding:6px;border:3px solid #d9d2ff;border-radius:14px;background:#fff;color:var(--ink);font-size:.8rem;text-align:center}
+.h-swatch[aria-pressed=true]{border-color:#5a2fd6;background:#efe8ff;box-shadow:0 0 0 2px #5a2fd6}
+.h-swatch.locked,.h-chip.locked,.h-pet.locked,.h-color.locked{opacity:.55;cursor:default}
+.h-swatch-art{display:block;width:40px;height:40px;margin:0 auto 4px;border-radius:8px;overflow:hidden;border:1px solid #14102b33}
+.h-swatch-art svg{display:block;width:100%;height:100%}
+.h-tool-e{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 4px;font-size:1.5rem;background:#efe8ff;border-radius:8px}
+.h-swatch b{display:block;line-height:1.15}
+.h-swatch small{display:block;margin-top:2px;font-size:.7rem;color:#5d5575}
+.h-chip.chip{border-color:#5a2fd6;color:var(--ink);background:#fff;font-size:.9rem;min-height:44px;padding:4px 12px;border-width:2px}
+.h-chip.chip[aria-pressed=true]{background:#5a2fd6;color:#fff}
+.h-chip.chip small{font-weight:700}
+.h-species{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
+.h-pet{padding:6px;border:3px solid #d9d2ff;border-radius:16px;background:#fff;color:var(--ink);font-size:.85rem;text-align:center}
+.h-pet[aria-pressed=true]{border-color:#5a2fd6;background:#efe8ff}
+.h-pet .h-art{display:block;width:56px;height:56px;margin:auto}
+.h-pet small{display:block;font-size:.7rem;color:#5d5575;line-height:1.2}
+.h-color{width:44px;height:44px;border-radius:50%;border:4px solid #fff;background:var(--sw);box-shadow:0 0 0 2px #5a2fd6;font-weight:900;color:#14102b}
+.h-color[aria-pressed=true]{box-shadow:0 0 0 4px #5a2fd6;transform:scale(1.08)}
+@media(min-width:760px){.h-layout{grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);align-items:start}}
+@media(prefers-reduced-motion:reduce){.h-buddy,.h-gift{animation:none!important;transition:none!important}}
