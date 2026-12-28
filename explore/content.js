@@ -261,7 +261,7 @@
       prompt,
       voice: prompt,
       demo: '',
-      choices: counts.map(count => choice(dotBox(count), `${count} dots`)),
+      choices: counts.map(count => choice(dotBox(count), `${count} ${count === 1 ? "dot" : "dots"}`)),
       answer: 0,
       praise: `Yes! This box has ${compare} dots.`
     });

@@ -1,0 +1,34 @@
+.i-rescue{background:#167697}
+.i-lab{background:#124b61}
+.sea-tabs,.sea-controls{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.sea-tabs button,.sea-controls button{flex:auto;border:1px solid #71bbce;background:#143958;border-radius:12px;font-weight:800;min-height:46px;padding:5px 10px;font-size:1rem}
+.sea-tabs button[aria-pressed=true]{background:#74dacb;color:#092642}
+.sea-console{display:grid;grid-template-columns:3fr 2fr;align-items:center;background:#092642;border:2px solid #306485;border-radius:20px;overflow:hidden}
+.sea-chart{position:relative;padding:28px 12px 12px 28px}
+.sea-chart>div:first-child,.sea-chart aside{position:absolute;display:flex;align-items:center;justify-content:space-around;font-size:.85rem;color:#99d7ea}
+.sea-chart>div:first-child{inset:0 12px auto 28px;height:28px}
+.sea-chart aside{inset:28px auto 12px 0;width:28px;flex-direction:column}
+.sea-water{display:grid;grid-template-columns:repeat(6,1fr);background:radial-gradient(ellipse at 25% 20%,#248eac,transparent 60%),repeating-radial-gradient(ellipse at 80% 100%,#ffffff09 0 2px,transparent 3px 18px),#105680}
+.sea-water button{display:grid;place-items:center;aspect-ratio:1;min-width:0;position:relative;padding:0;border:1px solid #defdff38;background:none;color:white;font-size:1.6rem}
+.sea-water button:disabled{cursor:default}
+.sea-water button.surf{background:#09264288}
+.sea-water button:enabled{box-shadow:inset 0 0 0 3px #86ffec;background-color:#74dacb40}
+.sea-water button.suggest,.sea-water button:enabled:hover{box-shadow:inset 0 0 0 4px #ffd166;background-color:#ffd16666}
+.sea-water button:focus-visible{z-index:1}
+.sea-water img,.sea-water svg{position:absolute;width:86%;height:86%;inset:7%}
+.sea-log{padding:20px;line-height:1.4}
+.sea-log h2{color:#ffd166;margin-bottom:16px}
+.sea-log meter{display:block;width:100%;height:22px}
+.sea-log p[role]{font-weight:900;color:#a2f4e6}
+.sea-log small{color:#c3dcee}
+.sea-controls button:disabled{opacity:.5}
+@media(max-width:740px){
+  .sea-console{grid-template-columns:1fr}
+  .sea-chart{padding-right:5px;padding-left:20px}
+  .sea-chart>div:first-child{left:20px;right:5px}
+  .sea-chart aside{width:20px}
+  .sea-log{padding:6px 14px 16px;font-size:1rem}
+  .sea-log h2{display:none}
+  .sea-log p,.sea-tabs,.sea-controls{margin:8px 0}
+  .sea-tabs button{flex-basis:42%;padding:3px}
+}

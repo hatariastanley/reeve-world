@@ -17,4 +17,14 @@ No CDN, external scripts or secrets: everything is served from this folder, with
 
 To run it locally: `python3 -m http.server` and open http://localhost:8000.
 
+## Family activities
+
+- **Math Quest** has 20 missions and 111 problem templates. Children can practice any mission without moving their saved place. Rounds mix diagrams, number entry and choices; an incorrect answer gets a clue and a second try. Addition, subtraction, place value, clocks, money, measurement, data and equal shares are the core. Multiplication notation, division, fraction comparisons and multi-step challenges are enrichment, not required second-grade fluency.
+- **Coast Rescue** has four hand-designed charts. Pick up swimmers and return to base in a limited fuel budget. Waves cost more than calm water, so the fewest moves need not use the least fuel. Hints account for the boat’s actual position and remaining pickups; undo is always available. Turbo Racer now rewards braking before bends and following a racing line. It supports touch and keyboard controls and pauses when the tab loses focus.
+- **Math Garden** is reached from either twin’s Little Explorers home. Six hands-on activities cover counting, building a number, comparing sets, making five and ten, addition and taking away. Math Garden keeps its own skill progress and adds stars to the active explorer. The original Count game remains available.
+- **Science Lab** has five family experiments: walking water, dancing raisins, milk colors, shadows and fizzy cups. Each has a preschool/kindergarten and a junior version. Read the safety notes with an adult, predict, test, record what actually happened, and compare with the usual result. Each twin’s notebook stays separate from Reeve’s.
+- **Read aloud** plays bundled local MP3s by default. Every story page, every lab instruction stage, and all Math Garden round prompts have a recording. The 514 new files total about 44 MB and are loaded individually on demand. They were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (v1.0, Apache-2.0 weights, `af_heart`) via `kokoro-onnx`, then encoded as mono MP3. The app does not download the model or send text to a speech provider. Story readers can stop, replay, adjust speed or choose a locally installed English voice. Some variable Math Garden feedback is text-only when no local English voice is available. If a browser blocks automatic audio, tap its speaker button.
+
+Run the zero-dependency checks from the repository root with `node --test tests/*.mjs`. When editing a story or lab stage, update its recording under `read-aloud/` as well. Story assets are named `<story-id>-<zero-based-page>.mp3`; lab assets use `<stage>-<experiment-id>-<age>` and add a zero-based index for individual steps.
+
 To publish: enable GitHub Pages from the `main` branch (root directory). Each push to `main` updates the site.
