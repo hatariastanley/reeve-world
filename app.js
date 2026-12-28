@@ -7,7 +7,7 @@ const SPACES = { bible:["📖","Bible Stories","Brave heroes, giant fish and big
 const S = ALL.filter(s => !SPACES[s.topic]);
 const label = t => TOPICS[t] || SPACES[t];
 const app = document.getElementById("app"), sheet = document.getElementById("sheet"), toastEl = document.getElementById("toast");
-const byId = id => ALL.find(s => s.id === id);
+const byId = id => ALL.find(s => s.id === id) || (db.myStories || []).find(s => s.id === id); /* PARALLEL STORIES INTEGRATION */
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const plain = t => t.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
 const wordCount = t => plain(t).split(/\s+/).length;
@@ -15,7 +15,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const mins = s => s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`;
 
 /* ---------- saved on this device only ---------- */
-const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, races: {}, escaped: [], math: null, hideout: null });
+const fresh = () => ({ likes: null, hist: [], ratings: {}, lock: true, races: {}, escaped: [], math: null, hideout: null, myStories: [] }); /* PARALLEL STORIES INTEGRATION */
 let db = fresh();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
@@ -34,7 +34,12 @@ delete db.code; delete db.outbox;
 db.math = window.MATH_GAME.clean(db.math);
 db.hideout = window.HIDEOUT_GAME.clean(db.hideout, db);
 db.races = window.RACE.clean(db.races, db);
+/* PARALLEL STORIES INTEGRATION: clean and persist generated stories on load */
+db.myStories = window.STORY_MAKER ? window.STORY_MAKER.clean(db.myStories) : [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
+save();
+/* PARALLEL STORIES INTEGRATION: support local SVG art and inline generated story art */
+const artSrc = s => esc(s.img || `img/${s.id}.${C[s.id]?.svg ? "svg" : "jpg"}`);
 
 /* ---------- picking stories ---------- */
 const finished = id => db.hist.some(h => h.id === id);
@@ -74,7 +79,7 @@ let toastT;
 function toast(t) { toastEl.textContent = t; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), 4500); }
 const flag = id => `<img class="flag" src="flags/${G[id].iso}.svg" alt="">`;
 const card = (s, why = "") => `<button class="card ${s.topic}" data-do="open" data-id="${s.id}">
-  <span class="pic"><img src="img/${s.id}.jpg" alt="" loading="lazy"><span class="tag">${G[s.id] ? `📍 ${esc(G[s.id].place)}` : `${label(s.topic)[0]} ${esc(label(s.topic)[1])}`}</span>${finished(s.id) ? `<span class="done">✓ Read</span>` : ""}</span>
+  <span class="pic"><img src="${artSrc(s)}" alt="" loading="lazy"><span class="tag">${G[s.id] ? `📍 ${esc(G[s.id].place)}` : `${label(s.topic)[0]} ${esc(label(s.topic)[1])}`}</span>${finished(s.id) ? `<span class="done">✓ Read</span>` : ""}</span>
   <span class="info">${G[s.id] ? `<b class="flagged">${flag(s.id)}${esc(G[s.id].country)}</b>Capital: <strong>${esc(G[s.id].capital)}</strong>` : `<b>${s.emoji} ${esc(s.title)}</b>${esc(s.hook)}`}${why ? `<span class="why">${esc(why)}</span>` : ""}</span></button>`;
 const topicChips = (on, act) => Object.entries(TOPICS).map(([k, [e, n]]) => `<button class="chip ${k}" data-do="${act}" data-id="${k}" aria-pressed="${on(k)}">${e} ${esc(n)}</button>`).join("");
 
@@ -122,9 +127,10 @@ function home() {
   const { s, why } = picks(2)[0];
   show(`<div class="top"><h1 class="logo">Reeve's World</h1></div><div class="checker"></div>
     ${db.lock ? `<p class="goal${readToday() ? " won" : ""}">${readToday() ? "🔓 <b>Games are open for today!</b> Great reading." : "🔒 <b>Read one story and do its quiz</b> to open the games today."}</p>` : ""}
-    <button class="feature ${s.topic}" data-do="open" data-id="${s.id}"><img src="img/${s.id}.jpg" alt=""><span class="feature-text"><small>TODAY'S STORY</small><b>${s.emoji} ${esc(s.title)}</b><span>${esc(why)}</span></span><span class="get">READ</span></button>
+    <button class="feature ${s.topic}" data-do="open" data-id="${s.id}"><img src="${artSrc(s)}" alt=""><span class="feature-text"><small>TODAY'S STORY</small><b>${s.emoji} ${esc(s.title)}</b><span>${esc(why)}</span></span><span class="get">READ</span></button>
     <div class="kinder-section shelf">${kindergartenRow()}</div>
     <div class="shelves">${shelf("Read and explore", ["stories", "bible", "geo"])}${shelf("Games", ["race", "escape", "math", "hideout", "capitals"])}</div>${shelf("My stuff", ["stickers"])}
+    ${window.STORY_MAKER.homeShelves()} <!-- PARALLEL STORIES INTEGRATION -->
     <footer><button class="btn ghost small" data-do="likes">💜 Change what I like</button><button class="btn ghost small" data-do="grown">🔒 Grown-ups</button></footer>`);
 }
 function openApp(k) {
@@ -217,7 +223,7 @@ setInterval(() => {
 }, 500);
 
 const richText = t => t.split(/(\{[^}]+\})/).map(p => { const m = /^\{([^|]+)\|(.+)\}$/.exec(p); return m ? `<button class="word" data-do="word" data-w="${esc(m[1])}" data-m="${esc(m[2])}">${esc(m[1])}</button>` : esc(p); }).join("");
-const photo = s => `<figure class="photo${C[s.id].art ? " drawn" : ""}"><button data-do="zoom" aria-label="Make the picture bigger"><img src="img/${s.id}.jpg" alt="${esc(s.alt)}"></button><figcaption>${C[s.id].art ? "Drawn for this site" : `Picture: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}`}. Tap to make it bigger.</figcaption></figure>`;
+const photo = s => `<figure class="photo${C[s.id]?.art ? " drawn" : ""}"><button data-do="zoom" aria-label="Make the picture bigger"><img src="${artSrc(s)}" alt="${esc(s.alt)}"></button><figcaption>${s.img ? "Original art made just for you" : C[s.id].art ? "Drawn for this site" : `Picture: ${esc(C[s.id].by)}, ${esc(C[s.id].lic)}`}. Tap to make it bigger.</figcaption></figure>`; /* PARALLEL STORIES INTEGRATION */
 const topBar = (n, total, label) => `<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Back to all stories">✕</button><div class="bar" role="img" aria-label="${label}">${Array.from({ length: total }, (_, i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div></div>`;
 
 const factBar = s => { const g = G[s.id]; return g ? `<dl class="facts"><div>${flag(s.id)}<dd>${esc(g.country)}</dd></div><div><dt>Capital</dt><dd>${esc(g.capital)}</dd></div><div><dt>Famous place</dt><dd>${esc(g.place)}</dd></div><div><dt>Where</dt><dd>${esc(g.continent)}</dd></div></dl>` : ""; };
@@ -301,7 +307,12 @@ function nextUp() {
   const l = inSpace(t), i = l.indexOf(run.s), after = [...l.slice(i + 1), ...l.slice(0, i)];
   return after.sort((a, b) => finished(a.id) - finished(b.id)).slice(0, 2).map(s => ({ s, why: "" }));
 }
-function drawMore() { document.getElementById("more").innerHTML = `<h2>What's next?</h2><div class="grid">${nextUp().map(p => card(p.s, p.why)).join("")}</div>`; }
+/* PARALLEL STORIES INTEGRATION: "More like this" / "Because you loved ..." shelf */
+function drawMore() {
+  const el = document.getElementById("more");
+  if (window.STORY_MAKER) { el.innerHTML = window.STORY_MAKER.endShelf(run.s); return; }
+  el.innerHTML = `<h2>What's next?</h2><div class="grid">${nextUp().map(p => card(p.s, p.why)).join("")}</div>`;
+}
 
 /* ---------- grown-ups ---------- */
 function gate() {
@@ -332,7 +343,7 @@ const actions = {
   next: () => { if (run.page < run.s.pages.length - 1) { run.page++; pageView(); } else quizView(); },
   prev: () => { run.page--; pageView(); },
   voice, word: b => { run.words++; openSheet(`<h2>${esc(b.dataset.w)}</h2><p>${esc(b.dataset.m)}</p>`); },
-  zoom: () => openSheet(`<img src="img/${run.s.id}.jpg" alt="${esc(run.s.alt)}"><p>${esc(run.s.alt)}</p>`), close: () => sheet.close(),
+  zoom: () => openSheet(`<img src="${artSrc(run.s)}" alt="${esc(run.s.alt)}"><p>${esc(run.s.alt)}</p>`), close: () => sheet.close(),
   answer, nextQ: () => { if (run.q < run.s.quiz.length - 1) { run.q++; quizView(); } else endView(); },
   rate: b => { db.ratings[run.s.id] = b.dataset.id; save(); b.parentNode.querySelectorAll("button").forEach(x => { x.setAttribute("aria-pressed", x === b); x.style.background = x === b ? "var(--lime)" : ""; }); drawMore(); toast("Thanks! I'll use that to pick your next stories."); },
   filter: b => { filter = b.dataset.id; drawAll(); document.querySelector(`#filters [data-id="${filter}"]`).focus(); },
@@ -359,5 +370,7 @@ window.addEventListener("popstate", () => {
 });
 window.addEventListener("pagehide", stopVoice);
 if (history.state?.inside) history.replaceState(null, "");
+/* PARALLEL STORIES INTEGRATION: give the matching engine and composer access to app state */
+window.STORY_MAKER.bind({ getDb: () => db, save, show, card, esc, toast, openStory, goHome, enter });
 home();
 })();
