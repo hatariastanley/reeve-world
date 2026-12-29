@@ -3,6 +3,7 @@ import { createSim, cellCenter, nearestOpenCell, islandInfo, recordResult3D, adv
 import { c3dMeta, planSummary } from "./copy.js";
 import { createWorld } from "./world.js";
 import { createAudio } from "./audio.js";
+import { createActivity, createQualityGovernor, frameDelta } from "./runtime.js";
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -322,9 +323,10 @@ export async function start(root, args = {}) {
   let level = 0, bay = R.chart(0), meta = c3dMeta(0, metaList[0]), themeName = meta.theme;
   let sim = createSim(0);
   let phase = "plan", chartOpen = true, plan = [bay.home], planDirty = false, course = [], courseIdx = 0, hintCells = [], hintUntil = 0, homecomingPlayed = false;
-  let hoverCell = -1, winShown = false, ready = false, stopped = false, paused = false, hidden = !!document.hidden, dialogOpen = false;
+  let hoverCell = -1, winShown = false, ready = false, stopped = false;
   let lastActive = null, raf = 0, lastTs = 0, clockT = 0;
-  let quality = 1, qAccum = 0, qFrames = 0, qGood = 0;
+  let quality = 1, qAccum = 0, qFrames = 0;
+  const qualityGov = createQualityGovernor({ initial: quality });
   let stats = { fps: 0, calls: 0, triangles: 0 };
   let tugTimer = 0, msgText = "", msgUntil = 0, gullIn = 3, fogIn = 8, thunderIn = 6;
   let miniAcc = 0, hudAcc = 0;
@@ -338,7 +340,7 @@ export async function start(root, args = {}) {
 
   function themeRaw() { return themes[themeName]; }
   function syncActive() {
-    const active = ready && !stopped && !paused && !hidden && !dialogOpen && !winShown && (phase === "plan" || phase === "sail");
+    const active = ready && !stopped && activity.running && !winShown && (phase === "plan" || phase === "sail");
     if (active !== lastActive) {
       lastActive = active;
       try { if (onActive) onActive(active); } catch {}
@@ -352,6 +354,14 @@ export async function start(root, args = {}) {
     shell.style.setProperty("--foam", th.foam);
   }
   function clearKeys() { keys.up = keys.down = keys.left = keys.right = false; pointer.active = false; pointer.id = null; pointer.world = null; }
+  const activity = createActivity({
+    paused: false,
+    hidden: !!document.hidden,
+    focused: typeof document.hasFocus === "function" ? document.hasFocus() : true,
+    dialogOpen: false,
+    onRun: () => { startLoop(); audio.resume(); },
+    onSuspend: () => { stopLoop(); audio.suspend(); clearKeys(); }
+  });
 
   function planPending() { return sim.pending.filter(c => !plan.includes(c)); }
   function planCost() { let c = 0; for (let i = 1; i < plan.length; i++) c += bay.cost(plan[i]); return c; }
@@ -696,20 +706,19 @@ export async function start(root, args = {}) {
     if (qAccum >= 1.2) {
       const fps = qFrames / qAccum;
       stats.fps = stats.fps ? stats.fps * 0.35 + fps * 0.65 : fps;
-      if (fps < 24 && quality > 0) { quality--; world.setQuality(quality); qGood = 0; }
-      else if (fps > 48 && quality < 2) { qGood += qAccum; if (qGood > 4) { quality++; world.setQuality(quality); qGood = 0; } }
-      else qGood = 0;
+      const next = qualityGov.evaluate(fps, qAccum);
+      if (next.quality !== quality) { quality = next.quality; world.setQuality(quality); }
       qAccum = 0; qFrames = 0;
     }
   }
 
   function frame(ts) {
     raf = 0;
-    if (stopped || paused || hidden || dialogOpen) return;
+    if (stopped || !activity.running) return;
     if (!root.isConnected) { stop(); return; }
     const raw = lastTs ? (ts - lastTs) / 1000 : 0.016;
     lastTs = ts;
-    const dt = Math.min(0.25, Math.max(0.001, raw));
+    const dt = frameDelta(raw);
     clockT += dt;
     stepGame(dt);
     const mode = phase === "sail" && !chartOpen ? "chase" : "orbit";
@@ -724,31 +733,26 @@ export async function start(root, args = {}) {
     raf = requestAnimationFrame(frame);
   }
   function startLoop() {
-    if (stopped || paused || hidden || dialogOpen || raf) return;
+    if (stopped || !activity.running || raf) return;
     lastTs = 0;
     raf = requestAnimationFrame(frame);
   }
   function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
 
   function setPaused(p) {
-    if (p === paused) return;
-    paused = p;
-    if (paused) { stopLoop(); audio.suspend(); clearKeys(); }
-    else if (!hidden && !dialogOpen) { startLoop(); audio.resume(); }
+    p = !!p;
+    if (p === activity.paused) return;
+    activity.setPaused(p);
     syncActive();
   }
   function checkDialog() {
     const open = !!document.querySelector("dialog[open]");
-    if (open === dialogOpen) return;
-    dialogOpen = open;
-    if (open) { stopLoop(); audio.suspend(); clearKeys(); }
-    else if (!paused && !hidden) { startLoop(); audio.resume(); }
+    if (open === activity.dialogOpen) return;
+    activity.setDialogOpen(open);
     syncActive();
   }
   function onVisibility() {
-    hidden = !!document.hidden;
-    if (hidden) { stopLoop(); audio.suspend(); clearKeys(); }
-    else if (!paused && !dialogOpen) { startLoop(); audio.resume(); }
+    activity.setHidden(!!document.hidden);
     syncActive();
   }
 
@@ -800,7 +804,8 @@ export async function start(root, args = {}) {
     else if (lower === "arrowleft" || lower === "a") keys.left = false;
     else if (lower === "arrowright" || lower === "d") keys.right = false;
   }
-  function onBlur() { clearKeys(); }
+  function onBlur() { activity.setFocused(false); clearKeys(); syncActive(); }
+  function onFocus() { activity.setFocused(true); syncActive(); }
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -873,6 +878,7 @@ export async function start(root, args = {}) {
   on(window, "keydown", onKeyDown);
   on(window, "keyup", onKeyUp);
   on(window, "blur", onBlur);
+  on(window, "focus", onFocus);
   on(canvas, "pointerdown", onCanvasDown);
   on(window, "pointermove", onPointerMove);
   on(window, "pointerup", onPointerUp);
@@ -923,7 +929,7 @@ export async function start(root, args = {}) {
     configurable: true,
     get() {
       return Object.freeze({
-        level, phase, chartOpen, paused, hidden, dialogOpen, finished: sim.finished, tugUsed: sim.tugUsed,
+        level, phase, chartOpen, paused: activity.paused, hidden: activity.hidden, focused: activity.focused, dialogOpen: activity.dialogOpen, finished: sim.finished, tugUsed: sim.tugUsed,
         fuel: sim.fuel, fuelBurned: sim.fuelBurned, pending: sim.pending.slice(), rescued: sim.rescued.slice(),
         x: sim.x, z: sim.z, heading: sim.heading, speed: sim.speed, course: course.slice(), plan: plan.slice(),
         stars: sim.stars, quality: ["low", "medium", "high"][quality], active: !!lastActive, winShown
@@ -958,6 +964,6 @@ export async function start(root, args = {}) {
   }
   stop.pause = () => setPaused(true);
   stop.resume = () => setPaused(false);
-  stop.toggle = () => setPaused(!paused);
+  stop.toggle = () => setPaused(!activity.paused);
   return stop;
 }
