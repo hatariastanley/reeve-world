@@ -723,6 +723,39 @@ void main() {
 }
 `;
 
+export function disposeInstanced(roots) {
+  const seen = new Set();
+  for (const root of roots) {
+    if (!root) continue;
+    root.traverse(o => {
+      if (!o.isInstancedMesh || seen.has(o)) return;
+      seen.add(o);
+      try { o.dispose(); } catch {}
+    });
+  }
+}
+
+export function releaseTexture(texture) {
+  if (!texture) return;
+  try { texture.dispose && texture.dispose(); } catch {}
+  try { if ("image" in texture) texture.image = null; } catch {}
+}
+
+export function pushAwayFromSwimmers(x, z, pending, clearance) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const c of pending || []) {
+      const p = cellCenter(c);
+      let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d < clearance) {
+        if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
+        x = p.x + dx / d * clearance;
+        z = p.z + dz / d * clearance;
+      }
+    }
+  }
+  return { x, z };
+}
+
 export function releaseRenderer(renderer) {
   try { renderer.dispose(); } catch {}
   try {
@@ -837,7 +870,12 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
   cloudMesh.frustumCulled = false;
   cloudGroup.add(cloudMesh);
 
-  let mapTex = tex(shoreTexture(0, { map: ".".repeat(36) }));
+  let mapTex = shoreTexture(0, { map: ".".repeat(36) });
+  function releaseMapTexture() {
+    if (!mapTex) return;
+    releaseTexture(mapTex);
+    mapTex = null;
+  }
   const waterMat = new THREE.ShaderMaterial({
     vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, fog: false,
     uniforms: {
@@ -920,6 +958,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
   }
 
   function disposeMission() {
+    disposeInstanced([mission, boat, tug]);
     missionDisposables.forEach(o => { try { o.dispose && o.dispose(); } catch {} });
     missionDisposables = [];
     while (mission.children.length) mission.remove(mission.children[0]);
@@ -1434,6 +1473,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
       }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
+    cloudGeo.dispose();
     cloudGeo.setAttribute("position", new THREE.Float32BufferAttribute(centers, 3));
     cloudGeo.setAttribute("aCorner", new THREE.Float32BufferAttribute(corners, 2));
     cloudGeo.setAttribute("aUv", new THREE.Float32BufferAttribute(uvs, 2));
@@ -2191,44 +2231,97 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
   }
 
   function buildDolphinGeo() {
-    const st = [[-1.28, 0.025], [-1.12, 0.08], [-0.92, 0.18], [-0.64, 0.3], [-0.32, 0.4], [0.02, 0.43], [0.36, 0.38], [0.68, 0.27], [0.96, 0.14], [1.16, 0.05]];
-    const M = 10, pos = [], col = [], idx = [];
-    const top = C("#3c5f7c"), belly = C("#d3e4e8"), dark = C("#2c4a63");
-    for (let i = 0; i < st.length; i++) {
-      const [z, r] = st[i];
+    const st = [
+      [1.28, 0.028, 0.02], [1.16, 0.07, 0.02], [1.0, 0.15, 0.015], [0.78, 0.28, 0.01],
+      [0.5, 0.4, 0], [0.2, 0.47, 0], [-0.1, 0.5, 0], [-0.38, 0.47, 0.01],
+      [-0.6, 0.4, 0.02], [-0.76, 0.29, 0.015], [-0.87, 0.18, 0], [-0.98, 0.12, -0.03],
+      [-1.12, 0.108, -0.055], [-1.24, 0.088, -0.07], [-1.3, 0.038, -0.07]
+    ];
+    const M = 12, pos = [], col = [], idx = [];
+    const top = C("#5b9fc4"), mid = C("#7bb8d4"), belly = C("#edf8fc");
+    for (const [z, r, cy] of st) {
       for (let k = 0; k < M; k++) {
-        const a = k / M * Math.PI * 2;
-        const x = Math.cos(a) * r * 0.82, y = Math.sin(a) * r;
-        pos.push(x, y, z);
-        const c = belly.clone().lerp(top, smooth(-0.5, 0.35, Math.sin(a)));
+        const a = k / M * Math.PI * 2, sa = Math.sin(a);
+        pos.push(Math.cos(a) * r * 0.86, sa * r + cy, z);
+        const t = smooth(-0.68, 0.42, sa);
+        const c = t < 0.5 ? belly.clone().lerp(mid, t * 2) : mid.clone().lerp(top, (t - 0.5) * 2);
         col.push(c.r, c.g, c.b);
       }
     }
-    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < M; k++) { const k1 = (k + 1) % M, a = i * M + k, b = i * M + k1, c = (i + 1) * M + k, d = (i + 1) * M + k1; idx.push(a, b, c, b, d, c); }
+    for (let i = 0; i < st.length - 1; i++) {
+      for (let k = 0; k < M; k++) {
+        const k1 = (k + 1) % M, a = i * M + k, b = i * M + k1, c = (i + 1) * M + k, d = (i + 1) * M + k1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    const tailC = pos.length / 3;
+    pos.push(0, 0.02, 1.32); col.push(mid.r, mid.g, mid.b);
+    for (let k = 0; k < M; k++) idx.push(tailC, (k + 1) % M, k);
+    const noseC = pos.length / 3;
+    pos.push(0, -0.07, -1.32); col.push(belly.r, belly.g, belly.b);
+    const lastRing = (st.length - 1) * M;
+    for (let k = 0; k < M; k++) idx.push(noseC, lastRing + k, lastRing + (k + 1) % M);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx); g.computeVertexNormals();
-    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    const parts = [g.toNonIndexed()]; g.dispose();
-    const fin = (pts, color) => {
-      const fg = new THREE.BufferGeometry();
-      fg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-      fg.setAttribute("uv", new THREE.Float32BufferAttribute(new Array(pts.length / 3 * 2).fill(0), 2));
-      fg.computeVertexNormals();
-      parts.push(paint(fg, color));
+    const bodyNI = g.toNonIndexed(); g.dispose();
+    bodyNI.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(bodyNI.attributes.position.count * 2), 2));
+    const parts = [bodyNI];
+    const finBase = C("#4789ae"), finMid = C("#5da4c8"), finTip = C("#84c4df"), finLight = C("#a8dbee");
+    const fp = [], fc = [];
+    const tri = (a, b, c, ca, cb, cc) => {
+      fp.push(...a, ...b, ...c);
+      fc.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
     };
-    fin([0, 0.38, -0.25, 0, 0.38, 0.35, 0, 0.95, 0.45, 0, 0.38, 0.35, 0, 0.38, -0.25, 0, 0.95, 0.45], dark);
-    fin([0, 0.02, 1.0, -0.42, 0.02, 1.36, 0, 0.02, 1.22, 0, 0.02, 1.0, 0, 0.02, 1.22, -0.42, 0.02, 1.36], dark);
-    fin([0, 0.02, 1.0, 0, 0.02, 1.22, 0.42, 0.02, 1.36, 0, 0.02, 1.22, 0, 0.02, 1.0, 0.42, 0.02, 1.36], dark);
-    fin([-0.3, -0.1, -0.3, -0.72, -0.28, 0.05, -0.42, -0.2, 0.2, -0.3, -0.1, -0.3, -0.42, -0.2, 0.2, -0.72, -0.28, 0.05], dark);
-    fin([0.3, -0.1, -0.3, 0.42, -0.2, 0.2, 0.72, -0.28, 0.05, 0.3, -0.1, -0.3, 0.72, -0.28, 0.05, 0.42, -0.2, 0.2], dark);
+    const addFin = () => {
+      const fg = new THREE.BufferGeometry();
+      fg.setAttribute("position", new THREE.Float32BufferAttribute(fp, 3));
+      fg.setAttribute("color", new THREE.Float32BufferAttribute(fc, 3));
+      fg.setAttribute("uv", new THREE.Float32BufferAttribute(new Array(fp.length / 3 * 2).fill(0), 2));
+      fg.computeVertexNormals();
+      parts.push(fg);
+    };
+    const A = [0, 0.4, -0.22], B = [0, 0.61, -0.05], Cc = [0, 0.77, 0.21], D = [0, 0.74, 0.34], E = [0, 0.57, 0.41], F = [0, 0.4, 0.43];
+    tri(A, B, Cc, finBase, finMid, finTip);
+    tri(A, Cc, D, finBase, finTip, finTip);
+    tri(A, D, E, finBase, finTip, finMid);
+    tri(A, E, F, finBase, finMid, finBase);
+    const flipper = sx => {
+      const P0 = [sx * 0.3, -0.08, -0.38], P1 = [sx * 0.5, -0.2, -0.18], P2 = [sx * 0.76, -0.38, 0.04];
+      const P3 = [sx * 0.74, -0.45, 0.18], P4 = [sx * 0.5, -0.32, 0.1], P5 = [sx * 0.32, -0.18, -0.04];
+      tri(P0, P1, P2, finBase, finMid, finLight);
+      tri(P0, P2, P3, finBase, finLight, finTip);
+      tri(P0, P3, P4, finBase, finTip, finMid);
+      tri(P0, P4, P5, finBase, finMid, finBase);
+    };
+    flipper(1); flipper(-1);
+    const fluke = sx => {
+      const C0 = [0, 0.015, 1.02], R1 = [sx * 0.18, 0.015, 1.07], R2 = [sx * 0.37, 0.015, 1.15], R3 = [sx * 0.46, 0.015, 1.29];
+      const R4 = [sx * 0.38, 0.015, 1.41], R5 = [sx * 0.18, 0.015, 1.37], R6 = [0, 0.015, 1.25];
+      tri(C0, R1, R2, finBase, finMid, finTip);
+      tri(C0, R2, R3, finBase, finTip, finLight);
+      tri(C0, R3, R4, finBase, finLight, finTip);
+      tri(C0, R4, R5, finBase, finTip, finMid);
+      tri(C0, R5, R6, finBase, finMid, finBase);
+    };
+    fluke(1); fluke(-1);
+    addFin();
+    for (const sx of [-1, 1]) {
+      parts.push(sphere(0.046, sx * 0.224, 0.105, -0.79, "#143247", 1, 1, 0.85, 10));
+      parts.push(sphere(0.017, sx * 0.252, 0.123, -0.808, "#f4fcff", 1, 1, 0.75, 8));
+      const pts = [
+        [sx * 0.075, -0.075, -1.25], [sx * 0.095, -0.065, -1.13], [sx * 0.112, -0.045, -1.02],
+        [sx * 0.135, -0.01, -0.92], [sx * 0.17, 0.025, -0.84]
+      ];
+      parts.push(tube(pts, 0.016, "#1b3b52", 10, 5));
+    }
     return merge(parts);
   }
 
   function buildDolphins(th) {
     const geo = mtrack(buildDolphinGeo());
-    const mat = mtrack(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.06, envMapIntensity: 0.9, side: THREE.DoubleSide }));
+    const mat = mtrack(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.02, envMapIntensity: 0.75, side: THREE.DoubleSide }));
     const n = 6;
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     mesh.frustumCulled = false;
@@ -2236,12 +2329,12 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     mission.add(mesh);
     dolphins = mesh;
     pod.members = Array.from({ length: n }, (_, i) => ({
-      along: (i - (n - 1) / 2) * 1.7 + (i % 2) * 0.6,
-      lateral: (i % 3 - 1) * 1.5 + (i % 2) * 0.4,
-      period: 2.1 + (i % 3) * 0.33,
+      along: (i - (n - 1) / 2) * 1.8 + (i % 2) * 0.6,
+      lateral: (i % 3 - 1) * 1.6 + (i % 2) * 0.45,
+      period: 2.2 + (i % 3) * 0.32,
       phase: i * 0.21 + (i % 2) * 0.13,
-      height: 1.35 + (i % 3) * 0.28,
-      scale: 0.86 + (i % 3) * 0.1,
+      height: 1.75 + (i % 3) * 0.32,
+      scale: 0.9 + (i % 3) * 0.09,
       lastJump: -1
     }));
   }
@@ -2412,8 +2505,8 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     disposeMission();
     applyTheme(levelIdx, bayObj, metaObj);
     const th = theme;
-    if (mapTex) mapTex.dispose();
-    mapTex = tex(shoreTexture(levelIdx, bayObj));
+    releaseMapTexture();
+    mapTex = shoreTexture(levelIdx, bayObj);
     waterMat.uniforms.uMap.value = mapTex;
     const baseParts = [], detailParts = [], sceneryParts = [], emParts = [], highParts = [];
     for (let c = 0; c < 36; c++) if (bayObj.map[c] === "#") buildIsland(levelIdx, c, th, baseParts, detailParts, sceneryParts, emParts);
@@ -2849,22 +2942,38 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
 
   function updateDolphins(dt, t, sim) {
     if (!dolphins || !pod.members.length) return;
+    const pending = sim && sim.pending ? sim.pending : [];
+    const nearSwimmer = pending.some(c => {
+      const p = cellCenter(c);
+      return Math.hypot(boatState.x - p.x, boatState.z - p.z) < 34;
+    });
     if (!pod.active) {
-      if (sim && boatState.speed > 0.8 && sim.pending && !sim.finished) {
+      if (nearSwimmer) { dolphins.count = 0; return; }
+      if (sim && boatState.speed > 0.8 && pending && !sim.finished) {
         pod.next -= dt;
         if (pod.next <= 0) {
           const fx = Math.sin(boatState.heading), fz = -Math.cos(boatState.heading);
           const rx = Math.cos(boatState.heading), rz = Math.sin(boatState.heading);
-          const clearance = side => {
-            const cx = boatState.x + rx * side * 14 + fx * 4, cz = boatState.z + rz * side * 14 + fz * 4;
+          const islandGap = (x, z) => {
             let best = 999;
-            for (let c = 0; c < 36; c++) if (bay.map[c] === "#") { const p = cellCenter(c); best = Math.min(best, Math.hypot(cx - p.x, cz - p.z) - islandRadius(level, c)); }
+            for (let c = 0; c < 36; c++) if (bay.map[c] === "#") { const p = cellCenter(c); best = Math.min(best, Math.hypot(x - p.x, z - p.z) - islandRadius(level, c)); }
             return best;
           };
-          const cL = clearance(-1), cR = clearance(1);
-          pod.side = cR >= cL ? 1 : -1;
-          pod.x = boatState.x + rx * pod.side * 14 + fx * 4;
-          pod.z = boatState.z + rz * pod.side * 14 + fz * 4;
+          const swimmerGap = (x, z) => {
+            let best = Infinity;
+            for (const c of pending) { const p = cellCenter(c); best = Math.min(best, Math.hypot(x - p.x, z - p.z)); }
+            return best;
+          };
+          const candidate = side => {
+            const baseX = boatState.x + rx * side * 14 + fx * 4, baseZ = boatState.z + rz * side * 14 + fz * 4;
+            const away = pushAwayFromSwimmers(baseX, baseZ, pending, 24);
+            return { side, x: away.x, z: away.z, sw: swimmerGap(away.x, away.z), island: islandGap(away.x, away.z) };
+          };
+          const opts = [candidate(-1), candidate(1)].filter(c => c.sw >= 22 && c.island > 2);
+          if (!opts.length) { pod.next = 1.5; return; }
+          opts.sort((a, b) => (b.island - a.island) || (b.sw - a.sw));
+          const pick = opts[0];
+          pod.side = pick.side; pod.x = pick.x; pod.z = pick.z;
           pod.t = 0; pod.active = true; pod.heading = boatState.heading;
           for (const m of pod.members) m.lastJump = -1;
         }
@@ -2872,6 +2981,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
       dolphins.count = 0;
       return;
     }
+    if (nearSwimmer) { pod.active = false; pod.next = 4; dolphins.count = 0; return; }
     pod.t += dt;
     if (pod.t > 11.5) {
       pod.active = false; pod.next = 16 + Math.random() * 10; dolphins.count = 0;
@@ -2887,6 +2997,8 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
       const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       if (d < r && d > 0.01) { tx = p.x + dx / d * r; tz = p.z + dz / d * r; }
     }
+    const pushed = pushAwayFromSwimmers(tx, tz, pending, 24);
+    tx = pushed.x; tz = pushed.z;
     const k = 1 - Math.exp(-dt * 1.7);
     pod.x += (tx - pod.x) * k; pod.z += (tz - pod.z) * k;
     pod.heading = boatState.heading;
@@ -2896,21 +3008,23 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     const amp = visAmp();
     for (let i = 0; i < count; i++) {
       const m = pod.members[i];
-      const px = pod.x + fx * m.along + rx * m.lateral;
-      const pz = pod.z + fz * m.along + rz * m.lateral;
+      let px = pod.x + fx * m.along + rx * m.lateral;
+      let pz = pod.z + fz * m.along + rz * m.lateral;
+      const away = pushAwayFromSwimmers(px, pz, pending, 16);
+      px = away.x; pz = away.z;
       const u = ((pod.t / m.period) + m.phase) % 1;
-      const jumpFrac = 0.58;
+      const jumpFrac = 0.62;
       let y = -8, pitch = 0, scale = 0;
       if (u < jumpFrac) {
         const kk = u / jumpFrac, arc = Math.sin(kk * Math.PI);
         const baseH = waveHeight(px, pz, t, amp, 0);
-        y = baseH + arc * m.height - 0.32;
-        pitch = Math.cos(kk * Math.PI) * 0.62;
-        scale = m.scale * (0.5 + 0.5 * smooth(0, 0.14, kk));
+        y = baseH + arc * m.height - 0.22;
+        pitch = Math.cos(kk * Math.PI) * 0.68;
+        scale = m.scale * (0.82 + 0.18 * smooth(0, 0.12, kk));
         const jumpIdx = Math.floor(pod.t / m.period + m.phase);
         if (jumpIdx !== m.lastJump) {
           m.lastJump = jumpIdx;
-          if (kk < 0.22) for (let s = 0; s < 5; s++) emitSpray(px + (Math.random() - 0.5) * 0.8, baseH + 0.1, pz + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 2.2, 1.4 + Math.random() * 2.0, (Math.random() - 0.5) * 2.2, 0.35 + Math.random() * 0.5, 0.4 + Math.random() * 0.35);
+          if (kk < 0.2) for (let s = 0; s < 5; s++) emitSpray(px + (Math.random() - 0.5) * 0.8, baseH + 0.1, pz + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 2.2, 1.4 + Math.random() * 2.0, (Math.random() - 0.5) * 2.2, 0.35 + Math.random() * 0.5, 0.4 + Math.random() * 0.35);
           if (kk > 0.82) for (let s = 0; s < 4; s++) emitSpray(px + (Math.random() - 0.5) * 0.7, baseH + 0.1, pz + (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 1.8, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 1.8, 0.3 + Math.random() * 0.45, 0.35 + Math.random() * 0.3);
         }
       }
@@ -3235,6 +3349,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
 
   function dispose() {
     disposeMission();
+    releaseMapTexture();
     if (waterMesh) { try { waterMesh.geometry.dispose(); } catch {} }
     if (envRT) { try { envRT.dispose(); } catch {} envRT = null; }
     try { pmrem.dispose(); } catch {}
