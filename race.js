@@ -1,27 +1,27 @@
 (() => {
 "use strict";
-const SEG = 200, DRAW = 100, CAM = 1000, DEPTH = .84, ROAD = 2000, TOP = 13200, LENGTH = 2700, BRAKE_DECEL = TOP * .8;
+const SEG = 200, DRAW = 100, CAM = 1000, DEPTH = .84, ROAD = 2000, TOP = 13200, LENGTH = 2700, BRAKE_DECEL = TOP * .8, LAST_PUSH = 30;
 const TRACKS = {
   city: {
     name: "Neon City", emoji: "🌃", blurb: "Night streets, neon glow and tight bends.",
     sky: ["#06051a", "#1b1147", "#7a2b8f"], skyType: "city", fog: "#2a1650",
     grass: ["#141033", "#1a1540"], shoulder: ["#241d4d", "#2a2258"], road: ["#3a3658", "#353152"],
     rumble: ["#ff3ea5", "#f4f1ff"], edge: "#ff3ea5", line: "#ffe66b", lamp: "#ffe9b0", lampGlow: "rgba(255,220,150,.5)",
-    side: ["tower", "sign", "tower"], lights: true, curve: 1, par: [47, 53, 61], pace: 1
+    side: ["tower", "sign", "tower"], lights: true, curve: 1, par: [47, 53, 61], par3d: 86, pace: 1
   },
   desert: {
     name: "Dino Canyon", emoji: "🦖", blurb: "Sunset canyon, long straights and dinosaur country.",
     sky: ["#2b1a5e", "#ff7a45", "#ffe29a"], skyType: "desert", fog: "#ffb36b",
     grass: ["#d99a4e", "#cf8f44"], shoulder: ["#b87a3a", "#ad7034"], road: ["#75665c", "#6d5e55"],
     rumble: ["#c0392b", "#fff3e0"], edge: "#ffb347", line: "#fff8e7",
-    side: ["cactus", "rock", "mesa", "dino"], lights: false, curve: 1.2, par: [47, 53, 61], pace: 1.01
+    side: ["cactus", "rock", "mesa", "dino"], lights: false, curve: 1.2, par: [47, 53, 61], par3d: 84, pace: 1.01
   },
   space: {
     name: "Galaxy Road", emoji: "🪐", blurb: "Deep-space highway with glowing crystals and big curves.",
     sky: ["#030214", "#0d1a5c", "#3a1f8a"], skyType: "space", fog: "#1b1466",
     grass: ["#0a0726", "#0e0a30"], shoulder: ["#171048", "#1c1454"], road: ["#4a3fb5", "#4338a6"],
     rumble: ["#23e6d5", "#c6ff4a"], edge: "#23e6d5", line: "#ff7cc4",
-    side: ["planet", "crystal", "asteroid", "beacon"], lights: false, curve: 1.45, par: [48, 54, 62], pace: 1.02
+    side: ["planet", "crystal", "asteroid", "beacon"], lights: false, curve: 1.45, par: [48, 54, 62], par3d: 85, pace: 1.02
   }
 };
 const PAINT = { red: "#ff3b3b", blue: "#2f8bff", green: "#38c95c", gold: "#ffc531", violet: "#b26bff", teal: "#23e6d5" };
@@ -36,10 +36,10 @@ const GOALS = [
   { id: "finish", label: "Finish the race", test: r => r.place >= 1 },
   { id: "podium", label: "Finish in the top 3", test: r => r.place <= 3 },
   { id: "win", label: "Win the race", test: r => r.place === 1 },
-  { id: "time", label: T => `Beat ${T.par[0]}s`, test: (r, T) => r.time <= T.par[0] },
-  { id: "stars", label: "Collect 12 stars in a race", test: r => r.stars >= 12 },
-  { id: "clean", label: "Finish with no cone hits", test: r => r.conesHit === 0 },
-  { id: "turbo", label: "Use turbo twice in a race", test: r => r.turboUses >= 2 }
+  { id: "time", label: T => `Beat ${T.par[0]} seconds`, test: (r, T) => r.time <= T.par[0] },
+  { id: "stars", label: "Collect 12 stars in one race", test: r => r.stars >= 12 },
+  { id: "clean", label: "Don't hit any cones", test: r => r.conesHit === 0 },
+  { id: "turbo", label: "Use turbo twice in one race", test: r => r.turboUses >= 2 }
 ];
 const MEDALS = { gold: 3, silver: 2, bronze: 1 };
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -49,42 +49,50 @@ const betterMedal = (a, b) => (MEDALS[b] || 0) > (MEDALS[a] || 0) ? b : a || nul
 
 function recordOf(records, track) {
   const raw = records && records[track];
-  if (typeof raw === "number") return { best: raw, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
+  if (typeof raw === "number") return { best: raw, best3d: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
   if (raw && typeof raw === "object") return {
     best: typeof raw.best === "number" ? raw.best : (typeof raw.time === "number" ? raw.time : null),
+    best3d: typeof raw.best3d === "number" && Number.isFinite(raw.best3d) ? raw.best3d : null,
     bestPlace: raw.bestPlace || 0, wins: raw.wins || 0, races: raw.races || 0,
     stars: raw.stars || 0, turboUses: raw.turboUses || 0, cleanRaces: raw.cleanRaces || 0,
     medal: raw.medal || null, goals: raw.goals && typeof raw.goals === "object" ? raw.goals : {}
   };
-  return { best: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
+  return { best: null, best3d: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
 }
 function goalDefs(trackId) {
   const T = TRACKS[trackId] || TRACKS.city;
   return GOALS.map(g => ({ id: g.id, label: typeof g.label === "function" ? g.label(T) : g.label }));
 }
-function goalsFor(trackId, records, live) {
+const UNFINISHED_SKIP = { finish: true, podium: true, win: true, time: true, clean: true };
+function goalsFor(trackId, records, live, threeD = false) {
   const T = TRACKS[trackId] || TRACKS.city, rec = recordOf(records, trackId);
+  const par = threeD ? T.par3d : T.par[0], unfinished = !!(live && live.unfinished);
   return GOALS.map(g => ({
     id: g.id,
-    label: typeof g.label === "function" ? g.label(T) : g.label,
-    done: !!(rec.goals && rec.goals[g.id]) || !!(live && g.test(live, T))
+    label: g.id === "time" ? `Beat ${par} seconds` : (typeof g.label === "function" ? g.label(T) : g.label),
+    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && UNFINISHED_SKIP[g.id]) && (g.id === "time" ? live.time <= par : g.test(live, T)))
   }));
 }
 function mergeRecord(prev, r) {
   const base = recordOf({ x: prev }, "x");
   const goals = { ...base.goals };
-  for (const g of r.goals || []) if (g.done) goals[g.id] = true;
+  const unfinished = !!r.unfinished;
+  for (const g of r.goals || []) if (g.done && !(unfinished && UNFINISHED_SKIP[g.id])) goals[g.id] = true;
   return {
-    best: base.best == null || r.time < base.best ? r.time : base.best,
+    best: unfinished ? base.best : base.best == null || r.time < base.best ? r.time : base.best,
+    best3d: base.best3d,
     bestPlace: base.bestPlace ? Math.min(base.bestPlace, r.place) : r.place,
     wins: base.wins + (r.place === 1 ? 1 : 0),
     races: base.races + 1,
     stars: Math.max(base.stars, r.stars),
     turboUses: Math.max(base.turboUses, r.turboUses),
-    cleanRaces: base.cleanRaces + (r.conesHit === 0 ? 1 : 0),
+    cleanRaces: base.cleanRaces + (!unfinished && r.conesHit === 0 ? 1 : 0),
     medal: betterMedal(base.medal, r.medal),
     goals
   };
+}
+function commitRecord(latest, r) {
+  return mergeRecord(recordOf({ x: latest }, "x"), r);
 }
 
 function build(T) {
@@ -153,7 +161,8 @@ function createSim(T, segs, wins = 3) {
   const at = z => segs[clamp(Math.floor(z / SEG), 0, segs.length - 1)];
   const accel = TOP * .54;
   const cars = RIVALS.map((r, i) => ({ ...r, pace: r.pace * ease * (T.pace || 1), corner: r.corner * ease, z: r.start * SEG, x: r.x, speed: 0, boost: 0, boostCd: 0, delay: .08 + i * .04 }));
-  const p = { pos: 0, x: 0, speed: 0, steer: 0, tilt: 0, slide: false, offroad: false, boost: 0, fuel: 0, stars: 0, turboUses: 0, conesHit: 0, offroadTime: 0, topSpeed: 0, passes: 0, time: 0, wait: 3, over: false, slip: 0, cleanLine: 0, bump: 0, lastPlace: 6, place: 6 };
+  const p = { pos: 0, x: 0, speed: 0, steer: 0, tilt: 0, slide: false, offroad: false, boost: 0, fuel: 0, stars: 0, turboUses: 0, conesHit: 0, offroadTime: 0, topSpeed: 0, passes: 0, time: 0, wait: 3, over: false, unfinished: false, slip: 0, cleanLine: 0, bump: 0, lastPlace: 6, place: 6 };
+  let allRivalsAt = -1;
   const place = () => 1 + cars.filter(c => c.z > p.pos).length;
   function rivalLine(c) {
     const base = at(c.z).line;
@@ -270,10 +279,21 @@ function createSim(T, segs, wins = 3) {
       const finalPlace = place();
       p.place = finalPlace;
       ev.push({ type: "finish", place: finalPlace });
+    } else if (!p.over) {
+      if (allRivalsAt < 0 && cars.every(c => c.z >= LENGTH * SEG)) {
+        allRivalsAt = p.time;
+        ev.push({ type: "lastPush" });
+      }
+      if (allRivalsAt >= 0 && p.time - allRivalsAt >= LAST_PUSH) {
+        p.over = true; p.unfinished = true;
+        const finalPlace = place();
+        p.place = finalPlace;
+        ev.push({ type: "finish", place: finalPlace, unfinished: true });
+      }
     }
     return ev;
   }
-  return { p, cars, at, step, useTurbo, place };
+  return { p, cars, at, step, useTurbo, place, get lastPushLeft() { return allRivalsAt >= 0 && !p.over ? Math.max(0, LAST_PUSH - (p.time - allRivalsAt)) : 0; } };
 }
 
 /* ---------- procedural audio (engine + effects, no music) ---------- */
@@ -748,6 +768,7 @@ const CSS = `
 .rw-pause-btn{pointer-events:auto;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1.5px solid #ffffff44;border-radius:50%;background:#0b0820d9;color:#fff;font-size:1rem;line-height:1;touch-action:manipulation;flex:none}
 .rw-pause-btn:hover{background:#2b2450}
 .rw-pause-btn[aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+.rw-pause-btn svg{display:block;width:13px;height:13px;fill:currentColor}
 .rw-track{position:absolute;left:12px;right:12px;top:48px;height:6px;border-radius:99px;background:#0b0820b3;border:1px solid #ffffff1f;z-index:2;pointer-events:none}
 .rw-track i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--lime))}
 .rw-track b{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);box-shadow:0 0 0 1px #ffffff55}
@@ -823,7 +844,7 @@ function start(root, opts = {}) {
         <span id="r-pos" class="rw-pill rw-pos">🏁 6th / 6</span>
         <span id="r-time" class="rw-pill rw-time">⏱ 0.0</span>
         <span id="r-star" class="rw-pill rw-stars">⭐ <b id="r-star-n">0</b><span class="rw-fuel" id="r-fuel" aria-label="Turbo charge">${pipsHtml}</span></span>
-        <button class="rw-pause-btn" id="r-pause" type="button" aria-label="Pause race" aria-pressed="false">⏸</button>
+        <button class="rw-pause-btn" id="r-pause" type="button" aria-label="Pause race" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="3" width="5" height="18" rx="1.4"/><rect x="14" y="3" width="5" height="18" rx="1.4"/></svg></button>
       </div>
       <div class="track-bar rw-track" aria-hidden="true"><i id="r-prog"></i>${dotsHtml}</div>
       <div class="rw-coach" data-tone="info"><b>Coach</b><span id="r-tip" role="status" aria-live="polite">Get ready!</span></div>
@@ -923,6 +944,7 @@ function start(root, opts = {}) {
     if (p.slide || overRatio > .12) { say("slide", "Too fast! Ease off and steer into the bend.", "warn", true); return; }
     if (needBrake) { say("brake", "Bend ahead — hold Brake to slow down!", "warn", true); return; }
     if (eventTip) { say("event:" + eventTip.text, eventTip.text, eventTip.tone, true); return; }
+    if (sim.lastPushLeft > 0) { say("lastpush", "Last push to the finish!", "good", false); return; }
     if (nearFinish) { say("finish", "Finish line ahead — full speed!", "good", false); return; }
     if (p.slip > .5 && Math.abs(cNow) < 1.2) { say("slip", "Slipstream! Stay tucked in to go faster.", "good", false); return; }
     if (Math.abs(cNow) > 1.1) {
@@ -981,16 +1003,19 @@ function start(root, opts = {}) {
     audio.setPaused(true);
     const timeR = Math.round(p.time * 10) / 10;
     const medal = medalFor(place);
-    const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit };
+    const unfinished = !!p.unfinished;
+    const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit, unfinished };
     const prev = recordOf(records, id);
     const goals = goalsFor(id, records, live);
     const newGoals = goals.filter(gr => gr.done && !(prev.goals && prev.goals[gr.id])).map(gr => gr.id);
     const result = {
       track: id, place, time: timeR, stars: p.stars, totalStars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit,
       offroadTime: Math.round(p.offroadTime * 10) / 10, topSpeed: Math.round(p.topSpeed / TOP * 280), passes: p.passes,
-      clean: p.conesHit === 0, medal, goals, newGoals, bestTime: prev.best, newBest: prev.best == null || timeR < prev.best
+      clean: p.conesHit === 0, medal, goals, newGoals, unfinished, bestTime: prev.best,
+      newBest: !unfinished && (prev.best == null || timeR < prev.best)
     };
     result.record = mergeRecord(prev, result);
+    result.commit = latest => commitRecord(latest, result);
     audio.sfx("finish");
     if (typeof done === "function") done(result);
   }
@@ -1021,6 +1046,8 @@ function start(root, opts = {}) {
         eventTip = { text: "Rival close! Steer around them.", tone: "warn", time: .9 };
       } else if (ev.type === "pass") {
         audio.sfx("pass"); eventTip = { text: `Nice pass! You're in ${ordinal(ev.place)}.`, tone: "good", time: 1.2 };
+      } else if (ev.type === "lastPush") {
+        audio.sfx("ready"); eventTip = { text: "Last push to the finish!", tone: "good", time: 3.5 };
       } else if (ev.type === "finish") {
         finish(ev.place); return;
       }
@@ -1294,5 +1321,5 @@ function simulate(trackId, skill = 1) {
   return { place: sim.place(), time: Math.round(p.time * 10) / 10, stars: p.stars, conesHit: p.conesHit, turboUses: p.turboUses, topSpeed: Math.round(p.topSpeed / TOP * 280) };
 }
 
-window.RACE = { TRACKS, PAINT, start, goalsFor, goalDefs, recordOf, mergeRecord, _test: { build, createSim, cornerSpeed, simulate, TOP, SEG, LENGTH, GOALS } };
+window.RACE = { TRACKS, PAINT, start, goalsFor, goalDefs, recordOf, mergeRecord, commitRecord, _test: { build, createSim, cornerSpeed, simulate, TOP, SEG, LENGTH, GOALS, LAST_PUSH } };
 })();
