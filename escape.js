@@ -35,23 +35,54 @@ const ROOMS = {
 };
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-function start(root, id, done) {
-  const R = ROOMS[id], bag = [], solved = new Set(); let open = null, typed = [], options = [], hints = 0;
+function start(root, id, done, checkpoint, save) {
+  const R = ROOMS[id], bag = [], solved = new Set(); let open = null, typed = [], options = [];
+  let hints = Number.isSafeInteger(checkpoint?.hints) ? checkpoint.hints : 0;
+  for (const key of Array.isArray(checkpoint?.solved) ? checkpoint.solved : []) {
+    const spot = R.spots.find(s => s.id === key);
+    if (spot?.find && !solved.has(key)) { solved.add(key); bag.push(spot.find); }
+  }
+  const remember = () => save?.({hints, solved:[...solved]});
   const has = k => Array.isArray(k) ? k.every(has) : bag.some(b => b[0] === k);
   const nextSpot = () => R.spots.find(s => !solved.has(s.id) && (!s.needs || has(s.needs[0])) && s.kind !== "exit") || R.spots.find(s => s.kind === "exit");
+  const spotHtml = s => `${solved.has(s.id) && s.gone || s.art}<rect x="${s.at[0]}" y="${s.at[1]}" width="${s.at[2]}" height="${s.at[3]}" rx="16" class="hit"/>`;
+  const bagHtml = () => bag.length ? bag.map(b => `<span>${esc(b[1])}</span>`).join("") : "<em>Tap things in the room to search them.</em>";
   function scene(focus) {
-    root.innerHTML = `<div class="room"><svg viewBox="0 0 600 520" role="group" aria-label="${esc(R.name)}">${R.bg}${R.spots.map(s => `<g class="spot" role="button" tabindex="0" data-spot="${s.id}" aria-label="${esc(s.name)}"${solved.has(s.id) ? ` aria-disabled="true"` : ""}>${solved.has(s.id) && s.gone || s.art}<rect x="${s.at[0]}" y="${s.at[1]}" width="${s.at[2]}" height="${s.at[3]}" rx="16" class="hit"/></g>`).join("")}</svg></div>
-      <div class="bag" aria-label="Things you found">${bag.length ? bag.map(b => `<span>${esc(b[1])}</span>`).join("") : "<em>Tap things in the room to search them.</em>"}</div><div id="say" class="note" aria-live="polite"></div>`;
+    root.innerHTML = `<div class="room"><svg viewBox="0 0 600 520" role="group" aria-label="${esc(R.name)}">${R.bg}${R.spots.map(s => `<g class="spot" role="button" tabindex="0" data-spot="${s.id}" aria-label="${esc(s.name)}"${solved.has(s.id) ? ` aria-disabled="true"` : ""}>${spotHtml(s)}</g>`).join("")}</svg></div>
+      <div class="bag" aria-label="Things you found">${bagHtml()}</div><div id="say" class="note" aria-live="polite"></div>`;
     if (focus) root.querySelector(`[data-spot="${focus}"]`)?.focus({ preventScroll: true });
   }
-  const say = html => { const el = root.querySelector("#say"); el.innerHTML = html; el.scrollIntoView({ block: "nearest" }); };
-  function solve(s) { solved.add(s.id); bag.push(s.find); open = null; scene(s.id); say(`<p><b>${esc(s.text)}</b></p><p>You found: <b>${esc(s.find[1])}</b></p>`); }
+  function paint() {
+    for (const s of R.spots) {
+      const g = root.querySelector(`[data-spot="${s.id}"]`);
+      if (!g) continue;
+      if (solved.has(s.id)) g.setAttribute("aria-disabled", "true"); else g.removeAttribute("aria-disabled");
+      g.innerHTML = spotHtml(s);
+    }
+    const bagEl = root.querySelector(".bag");
+    if (bagEl) bagEl.innerHTML = bagHtml();
+  }
+  function adopt(data) {
+    if (!data || typeof data !== "object") return false;
+    let changed = false, repaint = false;
+    for (const key of Array.isArray(data.solved) ? data.solved : []) {
+      const spot = R.spots.find(s => s.id === key);
+      if (spot?.find && !solved.has(key)) { solved.add(key); bag.push(spot.find); changed = repaint = true; }
+    }
+    const h = Number.isSafeInteger(data.hints) ? data.hints : 0;
+    if (h > hints) { hints = h; changed = true; }
+    if (repaint) paint();
+    return changed;
+  }
+  const say = html => { const el = root.querySelector("#say"); el.innerHTML = html; if (innerWidth < 950) el.scrollIntoView({ block: "nearest" }); };
+  function solve(s) { if (!solved.has(s.id)) { solved.add(s.id); bag.push(s.find); } remember(); open = null; scene(s.id); say(`<p><b>${esc(s.text)}</b></p><p>You found: <b>${esc(s.find[1])}</b></p>`); }
   function panel(s, msg = "") {
     const body = { code: () => `<div class="typed" aria-label="Your code">${[0, 1, 2].map(i => `<b>${typed[i] ?? "_"}</b>`).join("")}</div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button data-type="${n}">${n}</button>`).join("")}</div>`,
       order: () => `<div class="typed small-typed">${s.answer.map((_, i) => `<b>${esc(typed[i] ?? "_")}</b>`).join("")}</div><div class="keys wide">${s.buttons.map(n => `<button data-type="${n}" class="k-${n.toLowerCase()}">${n}</button>`).join("")}</div>`,
       pick: () => `<div class="opts">${options.map(o => `<button class="opt" data-type="${esc(o)}">${esc(o)}</button>`).join("")}</div>`,
       grid: () => `<div class="squares" style="grid-template-columns:repeat(${s.cols},1fr)">${Array.from({ length: s.cols * s.rows }, (_, i) => `<button data-type="${i}" aria-label="Row ${Math.floor(i / s.cols) + 1}, square ${i % s.cols + 1}">${i ? "" : "☠️"}</button>`).join("")}</div>` }[s.kind]();
-    say(`<p><b>${esc(s.ask)}</b></p>${msg ? `<p class="try">${esc(msg)}</p>` : ""}${body}`);
+    say(`<p><b>${esc(s.ask)}</b></p>${msg ? `<p class="try">${esc(msg)}</p>` : ""}${body}${["code","order"].includes(s.kind) ? `<button class="btn plain small" data-type="undo" ${typed.length ? "" : "disabled"}>⌫ Undo</button>` : ""}`);
+    if (innerWidth >= 950) root.querySelector("[data-type]")?.focus({preventScroll:true});
   }
   function tap(s) {
     typed = []; open = null;
@@ -63,16 +94,22 @@ function start(root, id, done) {
   }
   function type(v) {
     const s = open; if (!s) return;
+    if (v === "undo") { typed.pop(); return panel(s); }
     if (s.kind === "pick") return v === s.options[0] ? solve(s) : panel(s, `Not that one. Clue: ${s.clue}`);
     if (s.kind === "grid") return +v === s.answer ? solve(s) : panel(s, `Nothing here. Clue: ${s.clue}`);
     typed.push(v); if (typed.length < s.answer.length) return panel(s);
     const ok = typed.join() === [...s.answer].join(); typed = []; ok ? solve(s) : panel(s, `That's not it. Clue: ${s.clue}`);
   }
-  function hint() { hints++; const s = nextSpot(); open = null; typed = []; say(`<p>💡 Try the <b>${esc(s.name.toLowerCase())}</b>.${s.clue ? ` ${esc(s.clue)}` : ""}</p>`); }
+  function hint() { hints++; remember(); const s = nextSpot(); open = null; typed = []; say(`<p>💡 Try the <b>${esc(s.name.toLowerCase())}</b>.${s.clue ? ` ${esc(s.clue)}` : ""}</p>`); }
   root.onclick = e => { const a = e.target.closest("[data-spot]"), b = e.target.closest("[data-type]"); if (a) tap(R.spots.find(s => s.id === a.dataset.spot)); else if (b) type(b.dataset.type); };
-  root.onkeydown = e => { const a = e.target.closest("[data-spot]"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tap(R.spots.find(s => s.id === a.dataset.spot)); } };
+  root.onkeydown = e => {
+    const a = e.target.closest("[data-spot]");
+    if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tap(R.spots.find(s => s.id === a.dataset.spot)); }
+    if (e.key === "Backspace" && ["code","order"].includes(open?.kind)) { e.preventDefault(); type("undo"); }
+    if (open?.kind === "code" && /^[0-9]$/.test(e.key)) { e.preventDefault(); type(e.key); }
+  };
   scene(); say(`<p>${esc(R.story)}</p>`);
-  return { hint };
+  return { hint, adopt };
 }
 window.ESCAPE = { ROOMS, start };
 })();

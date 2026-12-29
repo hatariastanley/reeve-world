@@ -133,8 +133,8 @@
     try {
       var voices = window.speechSynthesis.getVoices() || [];
       var voice = voices.find(function (v) { return v.localService && /^en(-US)?$/i.test(v.lang); })
-        || voices.find(function (v) { return /^en/i.test(v.lang); })
-        || voices[0];
+        || voices.find(function (v) { return v.localService && /^en-/i.test(v.lang); });
+      if (!voice) return;
       var utter = new window.SpeechSynthesisUtterance(text);
       if (voice) utter.voice = voice;
       utter.lang = "en-US";
@@ -387,6 +387,13 @@
       ]);
     }));
 
+    [["Math Garden", "math", "early-math.html#/home/" + profile], ["Science Lab", "lab", "../?lab=" + profile]].forEach(function (item) {
+      tiles.appendChild(el("a", { class: "tile field-tile", href: item[2] }, [
+        el("div", { class: "tile-art" }, [el("img", { src: "../icons/" + item[1] + ".svg", alt: "" })]),
+        el("div", { class: "tile-label", text: item[0] }),
+        el("div", { class: "tile-progress", text: item[1] === "lab" ? "With a grown-up" : "Tap and count" })
+      ]));
+    });
     var screen = el("div", { class: "screen home" }, [header, tiles]);
     app.replaceChildren(screen);
     speak("Pick a place to explore.");
@@ -608,7 +615,8 @@
       ])
     ]);
     app.replaceChildren(screen);
-    speak(set.size === SET_SIZE ? "You did it! Five stars!" : "You did it!");
+    if (set.size === SET_SIZE) speak("You did it! Five stars!");
+    else playClip("../read-aloud/finished.mp3", function () { localSpeech("You did it!"); });
   }
 
   /* ---------- Render ---------- */

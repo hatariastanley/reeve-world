@@ -267,18 +267,49 @@ function buddySvg(st, mini) {
 
 /* ---------- view ---------- */
 let root = null, state = null, dbRef = null, saveFn = null, tool = "grass", focus = { x: 5, y: 5 };
-let onClick = null, onKey = null, active = false, walkTimer = null;
+let onClick = null, onKey = null, active = false, walkTimer = null, saved = null;
 
+function stopWalk() {
+  if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; save(); }
+}
 function stop() {
   active = false;
-  if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; }
+  stopWalk();
   if (onClick && root) root.removeEventListener("click", onClick);
   if (onKey && root) root.removeEventListener("keydown", onKey);
-  onClick = onKey = null; root = null;
+  onClick = onKey = null; root = null; saved = null;
 }
 const cellAt = (x, y) => state.grid[y * SIZE + x];
+function bridgeGoal() {
+  const blocks = new Set(state.grid.flatMap((t,i) => t === "wood" || t === "stone" ? [i] : []));
+  const count = blocks.size;
+  let best = 0;
+  for (const start of blocks) {
+    const queue = [start], shores = new Set();
+    blocks.delete(start);
+    for (const cell of queue) {
+      const col = cell % SIZE;
+      if (col === 0) shores.add("west");
+      if (col === SIZE-1) shores.add("east");
+      if (cell < SIZE) shores.add("north");
+      if (cell >= CELLS-SIZE) shores.add("south");
+      const near = [cell-SIZE, cell+SIZE];
+      if (col > 0) near.push(cell-1);
+      if (col < SIZE-1) near.push(cell+1);
+      for (const n of near) if (blocks.delete(n)) queue.push(n);
+    }
+    best = Math.max(best,shores.size);
+  }
+  const goal = best < 4 ? "Connect all four edges with one trail of wood or stone. No diagonal jumps." :
+    count > 19 ? "Connected! Can you keep the trail working with only 19 blocks?" : "Perfect crossing! You connected all four edges with 19 blocks.";
+  return `<b>Bridge challenge · ${best}/4 edges</b><br>${goal} <strong>${count} blocks used.</strong>`;
+}
 const dayNum = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 86400000);
-function save() { dbRef.hideout = state; saveFn(); }
+function save() {
+  saved = clean(state, dbRef);
+  dbRef.hideout = clean(saved, dbRef);
+  saveFn();
+}
 function status(t) { const e = root.querySelector("#h-status"); if (e) e.textContent = t; }
 function toastLike(t) { status(t); }
 
@@ -321,7 +352,8 @@ function chipsHtml(list, field, title) {
 const nameForm = (val = "") => `<label for="h-name-input">What should we call your buddy?</label>
   <div class="row"><input id="h-name-input" maxlength="18" autocomplete="off" placeholder="Pip" value="${esc(val)}" aria-label="Buddy's name"><button class="btn small" data-h="name">${val ? "Save name" : "Name my buddy"}</button></div>
   <button class="btn ghost small" data-h="idea">🎲 Give me a name idea</button>`;
-function render() {
+function render(keepWalk) {
+  if (!keepWalk) stopWalk();
   const p = progress(dbRef), name = state.name || "your buddy";
   const fx = focus.x, fy = focus.y;
   const cells = state.grid.map((t, i) => {
@@ -349,31 +381,25 @@ function render() {
         style="--sw:${c.main}">${locked ? "🔒" : ""}</button>`;
     }).join("")}</div>`;
 
-  root.innerHTML = `${backBar}
-    <h1 class="logo space-logo h-logo">🏝️ Reeve's Hideout</h1><div class="checker"></div>
-    ${banner}
-    ${state.name ? "" : `<section class="h-card h-name-ask" style="margin-top:0"><h2>💜 Name your buddy</h2>${nameForm()}</section>`}
+  root.innerHTML = `
     <div class="h-layout">
       <div class="h-main"><section class="h-stage" style="margin-top:0">
-        <h2>Your island</h2>
         <div class="h-frame"><div class="h-plot" role="group" aria-label="Your 10 by 10 island">${cells}
           <div class="h-buddy" role="img" aria-label="${esc(name)} the ${esc(state.species)}" style="--bx:${state.bx};--by:${state.by}">${buddySvg(state, false)}</div>
         </div></div>
         <p class="h-status" id="h-status" aria-live="polite">${esc(name)} is on the island. ${tool === "buddy" ? "Tap a square to move your buddy." : "Pick a block, then tap a square."}</p>
-        <p class="h-hint">Tap a block below, then tap a square to place it. Tap the same block again to erase. On a keyboard: arrows move around the grid, Enter places a block.</p>
-        <div class="row"><button class="btn" data-h="walk">🚶 Take a walk</button><button class="btn ghost" data-h="fresh">🌱 Start a new island</button></div>
+        <div class="row"><button class="btn small" data-h="walk">Take a walk</button><button class="btn ghost small" data-h="fresh">New island</button></div>
       </section>
-      <section class="h-pal" style="margin-top:0"><h2>🧱 Blocks</h2>
-        <p class="sub">Story bricks unlock as you finish stories. 🎁 Finish stories, win stickers or climb Math Quest to unlock buddy gear.</p>
+      <section class="h-pal" style="margin-top:0">
+        <p class="h-goal" aria-live="polite">${bridgeGoal()}</p>
         ${paletteHtml(p)}
+        <p class="h-hint">Select a block, then a square. Repeat to erase. Use arrows and Enter on the grid.</p>
       </section></div>
-      <div class="h-side"><section class="h-card" style="margin-top:0"><h2>💜 Your buddy</h2>${naming}${picker}
+      <div class="h-side">${banner}<section class="h-card h-name-ask" style="margin-top:0"><h2>Island crew</h2>${state.name ? naming : nameForm()}${picker}
         ${state.name ? `${chipsHtml(HATS, "hat", "🎩 Hat")}${chipsHtml(GEAR, "gear", "🎒 Gear")}${chipsHtml(CHARMS, "charm", "✨ Charm")}` : ""}
       </section></div>
-    </div>
-    <footer><button class="btn plain" data-do="exit">🏠 Home</button></footer>`;
+    </div>`;
 }
-const backBar = `<div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button></div>`;
 
 function selectTool(id) {
   tool = id;
@@ -397,10 +423,12 @@ function moveBuddy(x, y, step) {
   if (!step) save();
 }
 function tapCell(x, y) {
+  stopWalk();
   const s = state.surprise;
   if (s && s.x === x && s.y === y) {
     state.found[s.kind]++;
     state.surprise = null;
+    root.querySelector(".h-return")?.remove();
     paintCell(x, y);
     save();
     status(`🎉 ${state.name || "Your buddy"} found a ${SURPRISES[s.kind]} ${s.kind === "star" ? "star" : s.kind}!`);
@@ -414,6 +442,7 @@ function tapCell(x, y) {
   }
   const cur = cellAt(x, y), next = tool === "erase" || cur === tool ? "water" : tool;
   state.grid[y * SIZE + x] = next;
+  root.querySelector(".h-goal").innerHTML = bridgeGoal();
   paintCell(x, y);
   save();
   status(next === "water" ? "Cleared that square back to water." : `Placed ${tileById(next).name}.`);
@@ -438,6 +467,7 @@ function walk() {
   }
   let i = 0;
   const step = () => {
+    if (document.hidden || document.querySelector("dialog[open]")) { stopWalk(); return; }
     const [nx, ny] = path[i++];
     moveBuddy(nx, ny, true);
     if (i < path.length) walkTimer = setTimeout(step, 360);
@@ -455,6 +485,57 @@ function dress(field, id) {
   state[field] = id; save();
   render();
   root.querySelector(`[data-h=dress][data-field="${field}"][data-id="${id}"]`)?.focus();
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function focusSelector(el) {
+  if (!el || !root.contains(el)) return null;
+  if (el.id) return `#${el.id}`;
+  const h = el.dataset?.h;
+  if (!h) return null;
+  if (h === "cell") return `[data-h="cell"][data-x="${el.dataset.x}"][data-y="${el.dataset.y}"]`;
+  if (h === "tool") return `[data-h="tool"][data-id="${el.dataset.id}"]`;
+  if (h === "dress") return `[data-h="dress"][data-field="${el.dataset.field}"][data-id="${el.dataset.id}"]`;
+  return `[data-h="${h}"]`;
+}
+function refresh() {
+  if (!active || !root || !dbRef) return;
+  const remote = clean(dbRef.hideout, dbRef), base = saved || clean(state, dbRef);
+  const pick = k => same(state[k], base[k]) ? remote[k] : state[k];
+  const grid = remote.grid.map((v, i) => same(state.grid[i], base.grid[i]) ? v : state.grid[i]);
+  const found = {};
+  for (const k of Object.keys(SURPRISES)) found[k] = same(state.found[k], base.found[k]) ? remote.found[k] : state.found[k];
+  let bx = pick("bx"), by = pick("by"), endedWalk = false;
+  if (!same(grid, state.grid) && walkTimer) {
+    clearTimeout(walkTimer); walkTimer = null;
+    if (!walkable(grid[by * SIZE + bx])) {
+      if (walkable(grid[base.by * SIZE + base.bx])) { bx = base.bx; by = base.by; }
+      else {
+        const i = grid.findIndex(walkable);
+        if (i >= 0) { bx = i % SIZE; by = Math.floor(i / SIZE); }
+      }
+    }
+    endedWalk = true;
+  }
+  state = clean({
+    name: pick("name"), species: pick("species"), color: pick("color"), hat: pick("hat"), gear: pick("gear"), charm: pick("charm"),
+    grid, bx, by, lastVisit: pick("lastVisit"), visits: pick("visits"), surprise: pick("surprise"), found
+  }, dbRef);
+  saved = clean(remote, dbRef);
+  const activeEl = document.activeElement, key = focusSelector(activeEl);
+  const input = root.querySelector("#h-name-input"), typed = input ? input.value : null;
+  const range = input && activeEl === input ? [input.selectionStart, input.selectionEnd] : null;
+  const renaming = !!(root.querySelector(".h-who #h-name-input"));
+  render(true);
+  if (renaming && state.name) {
+    const who = root.querySelector(".h-who");
+    if (who) who.innerHTML = nameForm(state.name);
+  }
+  if (typed != null) {
+    const next = root.querySelector("#h-name-input");
+    if (next) { next.value = typed; if (range) { try { next.setSelectionRange(range[0], range[1]); } catch {} } }
+  }
+  if (key) root.querySelector(key)?.focus({ preventScroll: true });
+  if (endedWalk) save();
 }
 
 function start(r, db, store, opts) {
@@ -513,5 +594,5 @@ function start(r, db, store, opts) {
   root.addEventListener("click", onClick);
   root.addEventListener("keydown", onKey);
 }
-window.HIDEOUT_GAME = { SIZE, TILES, BRICKS, SPECIES, COLORS, HATS, GEAR, CHARMS, progress, clean, summary, start, stop };
+window.HIDEOUT_GAME = { SIZE, TILES, BRICKS, SPECIES, COLORS, HATS, GEAR, CHARMS, progress, clean, summary, start, stop, refresh };
 })();

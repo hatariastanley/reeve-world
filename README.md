@@ -5,7 +5,8 @@ A small static website with true stories for curious kids. Each story ends with 
 - `stories.js`: the original stories and quizzes. In each question the first answer is the correct one. The app shuffles them.
 - `more-stories.js`: the newer Bible, history, science, K-pop, geography and made-up stories, plus `window.GEO` (country facts keyed by story id: ISO code, capital, famous place, continent). `app.js` uses `GEO` for flags, fact boxes, country cards and the capital city game.
 - `app.js`: picks stories, tracks reading time, runs the quiz and games, and keeps the reading log. `style.css`: all styling, including local `fonts/` (Bungee and Nunito).
-- `hideout.js` and `icons/hideout.svg`: Reeve's Hideout, a persistent 10×10 island and a named SVG buddy with unlockable colors, hats, gear, charms and story bricks.
+- `progress.js`: merges saved progress when two tabs change it at once.
+- `hideout.js`: Island Workshop, a 19-block challenge to connect four shores on a persistent 10×10 island. Existing island and buddy customizations are kept.
 - `race.js`: Turbo Racer (three canvas tracks, star pickup, turbo, Web Audio sound effects).
 - `escape.js`: Escape Rooms (three SVG puzzle rooms; `needs` gates puzzles so the sequence must be solved in order).
 - `explore/`: Little Explorers, a separate kindergarten area (`index.html`, `content.js`, `voice.js`, `play.js`, `play.css`) with 100 phonics/reading lessons across six topics and two local profiles (Fox and Whale). Spoken prompts use local MP3 clips with browser speech synthesis as a fallback; progress is stored in `twins-<profile>`.
@@ -16,5 +17,25 @@ Reading history, likes, race times, stickers and hideout progress are saved only
 No CDN, external scripts or secrets: everything is served from this folder, with tight Content-Security-Policy and `no-referrer` meta tags. `favicon.ico` and `icon.svg` are local icons. `.nojekyll` tells GitHub Pages to publish the folder as-is.
 
 To run it locally: `python3 -m http.server` and open http://localhost:8000.
+
+## Laptop play and time limits
+
+`laptop.css` puts the reader beside its picture, the answer pad beside the math problem, and learning and games side by side on the home screen. Long story lists and recommendations still scroll. Use arrow keys for story pages and number keys for quiz answers.
+
+Finish a story at reading pace or listen to it, then complete the quiz, to bank **10 minutes** by default. Grown-ups can choose 5, 10, 15, 20 or 30 minutes for future awards or turn the limit off without spending the balance. Stories finished while the limit is off still bank their minutes for later. Each title pays once per local calendar day. Unused time carries over in `reeves-world:play-time` on this browser. Existing same-day reading access migrates once to a single 10-minute allowance. This is a local family routine, not tamper-proof parental control.
+
+Turbo Racer, Coast Rescue, Escape Rooms, Island Workshop and World Tour share the clock. It stops on pause, loss of focus, game results and menus. Press P to pause. Non-racing games also pause after 90 seconds without input. Warnings appear at one minute and 15 seconds. Reading, Math Quest, Science Lab and both Little Explorers profiles stay free.
+
+Steer with arrows or drag across the road, brake with Down and use Space for turbo. Each circuit saves seven goals and a personal best. Its rivals start gently and get faster after each of the first three wins there. Sliding through a bend costs more speed than braking for it. In Coast Rescue, click an adjacent square or use arrows, H for a hint, U for undo and M for sound. Try to earn three stars by bringing everyone back with the least fuel. Escape Rooms save solved clues between visits.
+
+## Family activities
+
+- **Math Quest** has 20 missions and 111 problem templates. Children can practice any mission without moving their saved place. Rounds mix diagrams, number entry and choices; an incorrect answer gets a clue and a second try. Addition, subtraction, place value, clocks, money, measurement, data and equal shares are the core. Multiplication notation, division, fraction comparisons and multi-step challenges are enrichment, not required second-grade fluency.
+- **Coast Rescue** has four hand-designed charts. Pick up swimmers and return to base in a limited fuel budget. Waves cost more than calm water, so the fewest moves need not use the least fuel. Hints account for the boat’s actual position and remaining pickups; undo is always available. Turbo Racer now rewards braking before bends and following a racing line. It supports touch and keyboard controls and pauses when the tab loses focus.
+- **Math Garden** is reached from either twin’s Little Explorers home. Six hands-on activities cover counting, building a number, comparing sets, making five and ten, addition and taking away. Math Garden keeps its own skill progress and adds stars to the active explorer. The original Count game remains available.
+- **Science Lab** has five family experiments: walking water, dancing raisins, milk colors, shadows and fizzy cups. Each has a preschool/kindergarten and a junior version. Read the safety notes with an adult, predict, test, record what actually happened, and compare with the usual result. Each twin’s notebook stays separate from Reeve’s.
+- **Read aloud** plays bundled local MP3s by default. Every story page, every lab instruction stage, and all Math Garden round prompts have a recording. The 514 new files total about 44 MB and are loaded individually on demand. They were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (v1.0, Apache-2.0 weights, `af_heart`) via `kokoro-onnx`, then encoded as mono MP3. The app does not download the model or send text to a speech provider. Story readers can stop, replay, adjust speed or choose a locally installed English voice. Some variable Math Garden feedback is text-only when no local English voice is available. If a browser blocks automatic audio, tap its speaker button.
+
+Run the zero-dependency checks from the repository root with `node --test tests/*.mjs`. When editing a story or lab stage, update its recording under `read-aloud/` as well. Story assets are named `<story-id>-<zero-based-page>.mp3`; lab assets use `<stage>-<experiment-id>-<age>` and add a zero-based index for individual steps.
 
 To publish: enable GitHub Pages from the `main` branch (root directory). Each push to `main` updates the site.

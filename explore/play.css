@@ -862,13 +862,15 @@ a:focus-visible {
   flex: none;
 }
 
+.tile.field-tile { background: #e2f8ca; text-decoration: none; }
+.tile.field-tile:last-child { background: #c3ebfa; }
 .swatch {
   display: inline-block;
   width: clamp(48px, 10vw, 76px);
   height: clamp(48px, 10vw, 76px);
   border-radius: 50%;
   box-shadow: inset 0 -6px 0 rgba(23, 50, 77, 0.14), 0 4px 10px rgba(23, 50, 77, 0.12);
-  border: 4px solid var(--white);
+  border: 3px solid #526579;
 }
 
 .shape {
