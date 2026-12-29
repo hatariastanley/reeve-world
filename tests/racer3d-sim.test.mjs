@@ -90,8 +90,8 @@ test("every circuit is a closed layout with a hairpin, a long straight, elevatio
   assert.ok(Math.abs(city.samples.xs[20] - desert.samples.xs[20]) + Math.abs(city.samples.zs[20] - desert.samples.zs[20]) > 10, "city and desert are different shapes");
   let bank = 0, gripMin = Infinity, gripMax = 0;
   for (let s = 0; s < space.length; s += 4) { bank = Math.max(bank, Math.abs(space.bank(s))); gripMin = Math.min(gripMin, space.gripAt(s)); gripMax = Math.max(gripMax, space.gripAt(s)); }
-  assert.ok(bank > 0.2, `space has banked bends (${bank.toFixed(2)} rad)`);
-  assert.ok(gripMax > gripMin * 1.1, "banking adds cornering grip");
+  assert.ok(bank > 0.12 && bank <= 0.17, `space has visible banked bends (${bank.toFixed(2)} rad, about ${(bank * 57.3).toFixed(0)} degrees)`);
+  assert.ok(gripMax > gripMin * 1.1, `banking adds cornering grip (${gripMin.toFixed(1)} to ${gripMax.toFixed(1)})`);
   for (const s of [0, 200, 700, 1200]) { assert.equal(space.bank(s), space.bank(s), "bank is finite"); assert.equal(city.bank(s), 0, "city is flat"); assert.equal(desert.bank(s), 0, "desert is flat"); }
   assert.ok(space.phys.TOP !== city.phys.TOP && desert.phys.GRIP !== city.phys.GRIP, "circuits have their own handling");
 });

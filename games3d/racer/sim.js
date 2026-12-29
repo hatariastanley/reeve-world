@@ -178,7 +178,7 @@ function buildCourse(def) {
     const tight = clamp((Math.abs(ks[i]) - 0.02) / 0.04, 0, 1);
     halfW[i] = def.width / 2 + tight * 0.9;
     slope[i] = (ys[(i + 1) % N] - ys[(i - 1 + N) % N]) / (2 * ds);
-    bank[i] = def.bank ? clamp(ks[i] * def.bank * 15, -0.32, 0.32) : 0;
+    bank[i] = def.bank ? clamp(ks[i] * def.bank * 10, -0.16, 0.16) : 0;
   }
   const smBank = smooth(bank, 2);
   for (let i = 0; i < N; i++) {

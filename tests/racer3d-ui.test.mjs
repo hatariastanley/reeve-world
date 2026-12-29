@@ -72,9 +72,10 @@ test("the renderer fades rivals that sit behind the player on the chase camera",
 
 test("the terrain meets the runoff edge with no gap", () => {
   assert.equal(/by - 0\.12/.test(render), false, "the old terrain drop that left a gap is gone");
-  assert.match(render, /by - 0\.03 - TH\.ground\.drop/, "terrain sits just under the road edge");
-  assert.match(render, /0\.02, s => -0\.2/, "the runoff outer edge sinks into the terrain");
-  assert.match(render, /S\.ys\[k\] - 0\.05/, "terrain near another road section is clamped below it");
+  assert.match(render, /by - 0\.3 \+ bankLift\(bi, x, z\) - TH\.ground\.drop/, "terrain sits just under the road edge and follows banking");
+  assert.match(render, /0\.02, s => -0\.45 \+ Math\.tan\(bankAt\(s\)\)/, "the runoff outer edge sinks below the terrain on both sides of a banked road");
+  assert.match(render, /S\.ys\[k\] - 0\.35 \+ bankLift\(k, x, z\)/, "terrain near another road section is clamped below it");
+  assert.match(render, /const lift = -Math\.tan\(S\.bank\[k\]\) \* off \* blend|return -Math\.tan\(S\.bank\[k\]\) \* off \* blend/, "terrain height follows the banking under the road edge");
 });
 
 test("the 3D canvas fills the height left by the header and clock at 1366x650", () => {

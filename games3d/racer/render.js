@@ -304,14 +304,19 @@ export function createRenderer(canvas, sim, opts = {}) {
   let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
   for (let i = 0; i < N; i++) { bx0 = Math.min(bx0, S.xs[i]); bx1 = Math.max(bx1, S.xs[i]); bz0 = Math.min(bz0, S.zs[i]); bz1 = Math.max(bz1, S.zs[i]); }
   const cxT = (bx0 + bx1) / 2, czT = (bz0 + bz1) / 2;
+  const bankLift = (k, x, z) => {
+    const off = (x - S.xs[k]) * Math.cos(S.hs[k]) - (z - S.zs[k]) * Math.sin(S.hs[k]);
+    const blend = clamp(1 - (Math.abs(off) - 13) / 18, 0, 1);
+    return -Math.tan(S.bank[k]) * off * blend;
+  };
   const groundY = (x, z) => {
-    let bd = Infinity, by = 0;
+    let bd = Infinity, by = 0, bi = 0;
     for (let k = 0; k < N; k += 3) {
       const dx = x - S.xs[k], dz = z - S.zs[k], d2 = dx * dx + dz * dz;
-      if (d2 < bd) { bd = d2; by = S.ys[k]; }
+      if (d2 < bd) { bd = d2; by = S.ys[k]; bi = k; }
     }
     const d = Math.sqrt(bd);
-    let y = by - 0.03 - TH.ground.drop * Math.max(0, d - 12.5);
+    let y = by - 0.3 + bankLift(bi, x, z) - TH.ground.drop * Math.max(0, d - 12.5);
     const t = clamp((d - 16) / 34, 0, 1);
     if (TH.ground.und) y += TH.ground.und * t * (Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 + 0.4) + 0.5 * Math.sin(x * 0.013 + z * 0.017));
     return y;
@@ -364,7 +369,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     for (const side of [-1, 1]) {
       const g = ribbonGeo(
         s => side * (course.halfWidth(s) + 1.05), s => side * (course.halfWidth(s) + 4.4),
-        0.02, s => -0.2,
+        0.02, s => -0.45 + Math.tan(bankAt(s)) * (side * (course.halfWidth(s) + 4.4)),
         (s, off, edge) => {
           const c = TH.runoff.cols[edge ? 1 : 0];
           const line = Math.floor(s / TH.runoff.stripe) % 2 ? 1.0 : 0.82;
@@ -385,14 +390,14 @@ export function createRenderer(canvas, sim, opts = {}) {
       for (let iz = 0; iz <= nz; iz++) {
         for (let ix = 0; ix <= nx; ix++) {
           const x = gx0 + ix * cell, z = gz0 + iz * cell;
-          let bd = Infinity, by = 0, low = Infinity;
+          let bd = Infinity, by = 0, bi = 0, low = Infinity;
           for (let k = 0; k < N; k += 2) {
             const dx = x - S.xs[k], dz = z - S.zs[k], d2 = dx * dx + dz * dz;
-            if (d2 < bd) { bd = d2; by = S.ys[k]; }
-            if (d2 < 196) { const lim = S.ys[k] - 0.05; if (lim < low) low = lim; }
+            if (d2 < bd) { bd = d2; by = S.ys[k]; bi = k; }
+            if (d2 < 196) { const lim = S.ys[k] - 0.35 + bankLift(k, x, z); if (lim < low) low = lim; }
           }
           const d = Math.sqrt(bd);
-          let y = by - 0.03 - TH.ground.drop * Math.max(0, d - 12.5);
+          let y = by - 0.3 + bankLift(bi, x, z) - TH.ground.drop * Math.max(0, d - 12.5);
           const t = clamp((d - 16) / 34, 0, 1);
           if (TH.ground.und) y += TH.ground.und * t * (Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 + 0.4) + 0.5 * Math.sin(x * 0.013 + z * 0.017));
           if (d < 13.5 && low < y) y = low;
@@ -1653,7 +1658,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         if (p.boost > 0) brakePoolMat.color.setRGB(1.0, 0.5, 0.18); else brakePoolMat.color.setRGB(1.0, 0.14, 0.1);
       }
       if (TH.underglow > 0) {
-        underglow.position.set(p.x, p.y + 0.055, p.z);
+        underglow.position.set(p.x, p.y - Math.tan(bankAt(p.s)) * p.offset + 0.055, p.z);
         underglow.rotation.set(-Math.PI / 2, 0, -p.heading);
         underglow.material.opacity = TH.underglow + 0.12 * Math.sin(time * 4);
       }
@@ -1676,22 +1681,23 @@ export function createRenderer(canvas, sim, opts = {}) {
 
       /* camera */
       const targetDist = 6.5 + ratio * 1.1, targetHeight = 2.22 + ratio * 0.16;
+      const pLift = -Math.tan(bankAt(p.s)) * p.offset, pY = p.y + pLift;
       let desiredPos, desiredLook;
       if (p.wait > 0) {
         const t = clamp(p.wait / 3, 0, 1);
         const ang = h + 0.62 + (1 - t) * (Math.PI - 0.62);
         const rad = 7.0 - (1 - t) * 0.5;
-        desiredPos = tmp2.set(p.x + Math.sin(ang) * rad, p.y + 1.35 + (1 - t) * 0.3, p.z + Math.cos(ang) * rad);
-        desiredLook = new THREE.Vector3(p.x, p.y + 0.72, p.z);
+        desiredPos = tmp2.set(p.x + Math.sin(ang) * rad, pY + 1.35 + (1 - t) * 0.3, p.z + Math.cos(ang) * rad);
+        desiredLook = new THREE.Vector3(p.x, pY + 0.72, p.z);
       } else if (p.over) {
         finishT += dt;
         const ang = h + Math.PI + finishT * 0.55;
-        desiredPos = tmp2.set(p.x + Math.sin(ang) * 8.5, p.y + 2.6 + finishT * 0.2, p.z + Math.cos(ang) * 8.5);
-        desiredLook = new THREE.Vector3(p.x, p.y + 0.8, p.z);
+        desiredPos = tmp2.set(p.x + Math.sin(ang) * 8.5, pY + 2.6 + finishT * 0.2, p.z + Math.cos(ang) * 8.5);
+        desiredLook = new THREE.Vector3(p.x, pY + 0.8, p.z);
       } else {
         const th = course.heading(p.s), tfx = Math.sin(th), tfz = Math.cos(th);
-        desiredPos = tmp2.set(p.x - fx * targetDist, p.y + targetHeight, p.z - fz * targetDist);
-        desiredLook = new THREE.Vector3(p.x + tfx * (6.0 + ratio * 4.5), p.y + 0.95, p.z + tfz * (6.0 + ratio * 4.5));
+        desiredPos = tmp2.set(p.x - fx * targetDist, pY + targetHeight, p.z - fz * targetDist);
+        desiredLook = new THREE.Vector3(p.x + tfx * (6.0 + ratio * 4.5), pY + 0.95, p.z + tfz * (6.0 + ratio * 4.5));
       }
       if (!camInit) { camPos.copy(desiredPos); camLook.copy(desiredLook); camInit = true; }
       const k = 1 - Math.exp(-dt * (p.wait > 0 ? 3.2 : p.over ? 2.5 : 10.5));
@@ -1709,7 +1715,7 @@ export function createRenderer(canvas, sim, opts = {}) {
       camera.updateProjectionMatrix();
       sky.position.set(camera.position.x, 0, camera.position.z);
 
-      carLight.position.set(p.x, p.y + 1.6, p.z);
+      carLight.position.set(p.x, p.y - Math.tan(bankAt(p.s)) * p.offset + 1.6, p.z);
       keyLight.target.position.set(p.x + fx * 6 + TH.key.off[0], p.y + TH.key.off[1], p.z + fz * 6 + TH.key.off[2]);
       keyLight.position.set(p.x + TH.key.pos[0], p.y + TH.key.pos[1], p.z + TH.key.pos[2]);
       keyLight.target.updateMatrixWorld();
