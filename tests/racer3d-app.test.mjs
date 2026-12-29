@@ -188,15 +188,15 @@ test("a 3D finish commits into the latest stored record when the done callback f
   assert.deepEqual(committed.goals, { finish: true, podium: true, win: true, time: true, stars: true, clean: true, turbo: true }, "goals from both tabs are kept");
 });
 
-test("an unfinished 3D race shows encouraging results and saves no best time or time goal", async () => {
-  const e = env({ races: { city: { best: 45, best3d: 81, races: 2, wins: 1, bestPlace: 1, stars: 20, turboUses: 2, cleanRaces: 1, medal: "gold", goals: { finish: true, win: true } } } });
+test("an unfinished 3D race shows encouraging results and saves no best time, finish, clean or time goal", async () => {
+  const e = env({ races: { city: { best: 45, best3d: 81, races: 2, wins: 1, bestPlace: 1, stars: 20, turboUses: 2, cleanRaces: 1, medal: "gold", goals: { win: true } } } });
   let args3d = null;
   e.sandbox.GAMES3D._load = async () => ({ start: async (root, a) => { args3d = a; return () => {}; } });
   e.click("app", "race");
   e.click("race", "city");
   await flush(); await flush();
   const records = JSON.parse(e.store.data["reeves-world"]).races;
-  const result = finish3DResult("city", records, { place: 6, time: 120.2, stars: 14, turboUses: 3, conesHit: 1, unfinished: true }, {});
+  const result = finish3DResult("city", records, { place: 6, time: 120.2, stars: 14, turboUses: 3, conesHit: 0, unfinished: true }, {});
   args3d.done(result);
   const html = e.ids.app.innerHTML;
   assert.match(html, /Nice effort! You kept going to the end\./, "the results are encouraging");
@@ -208,6 +208,10 @@ test("an unfinished 3D race shows encouraging results and saves no best time or 
   assert.equal(rec.races, 3, "the unfinished race counts as a race");
   assert.equal(rec.wins, 1, "the unfinished race is not a win");
   assert.equal(rec.medal, "gold", "the best medal is kept");
+  assert.equal(rec.cleanRaces, 1, "an unfinished race is not counted as a clean race");
   assert.equal(rec.goals.time, undefined, "no time goal is saved");
-  assert.equal(rec.goals.finish, true);
+  assert.equal(rec.goals.finish, undefined, "no finish goal is saved");
+  assert.equal(rec.goals.clean, undefined, "no clean goal is saved even with zero cones");
+  assert.equal(rec.goals.stars, true, "the stars goal is saved");
+  assert.equal(rec.goals.turbo, true, "the turbo goal is saved");
 });

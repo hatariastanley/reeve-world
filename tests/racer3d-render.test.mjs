@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { wheelGeometry } from "../games3d/racer/render.js";
+import { wheelGeometry, releaseRenderer } from "../games3d/racer/render.js";
 import { PAUSE_ICON } from "../games3d/racer/hud.js";
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), "utf8");
@@ -31,4 +31,26 @@ test("the pause button draws vector bars instead of a font glyph", () => {
   const race = read("../race.js");
   assert.equal(race.includes("⏸"), false, "the 2D HUD no longer uses the pause character either");
   assert.match(race, /class="rw-pause-btn"[^>]*><svg viewBox="0 0 24 24"/, "the 2D pause button also draws bars as SVG");
+});
+
+test("disposing a lost renderer does not force context loss again", () => {
+  let disposed = 0, forced = 0, lost = true;
+  const renderer = { dispose() { disposed++; }, forceContextLoss() { forced++; }, getContext() { return { isContextLost: () => lost }; } };
+  releaseRenderer(renderer);
+  assert.equal(disposed, 1, "resources are disposed");
+  assert.equal(forced, 0, "a context that is already lost is not forced to lose again");
+  lost = false;
+  releaseRenderer(renderer);
+  assert.equal(disposed, 2);
+  assert.equal(forced, 1, "a live context is released");
+  let forcedNoGl = 0;
+  releaseRenderer({ dispose() {}, forceContextLoss() { forcedNoGl++; } });
+  assert.equal(forcedNoGl, 1, "a renderer without a context getter is still released");
+  let forcedThrowing = 0;
+  releaseRenderer({ dispose() { throw new Error("gone"); }, forceContextLoss() { forcedThrowing++; }, getContext() { return { isContextLost: () => false }; } });
+  assert.equal(forcedThrowing, 1, "a failing dispose still releases the context");
+  const render = read("../games3d/racer/render.js");
+  assert.match(render, /export function releaseRenderer\(renderer\)/, "the release helper is exported");
+  assert.match(render, /releaseRenderer\(renderer\);\s*\n  \}/, "dispose uses the release helper");
+  assert.equal(/renderer\.forceContextLoss\(\)/.test(render.replace(/releaseRenderer[\s\S]*?\n\}/, "")), false, "no unguarded forceContextLoss remains in dispose");
 });

@@ -2,11 +2,14 @@ import { createSim, TRACKS, PHYS } from "./sim.js";
 import { createRenderer } from "./render.js";
 import { createAudio } from "./audio.js";
 import { createHud } from "./hud.js";
-import { goalsFor, recordOf, finish3DResult, medalFor } from "./goals.js";
-import { frameSteps } from "./loop.js";
+import { goalsFor, recordOf, finish3DResult, pauseGoalsFor, medalFor } from "./goals.js";
+import { createFrameClock } from "./loop.js";
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
+export function startPausedFor(doc) {
+  return !!(doc && (doc.hidden || (typeof doc.hasFocus === "function" && !doc.hasFocus())));
+}
 const ordinal = n => ORD[n - 1] || `${n}th`;
 export async function start(root, args = {}) {
   const track = TRACKS[args.track] ? args.track : "city";
@@ -37,7 +40,8 @@ export async function start(root, args = {}) {
   Object.freeze(statsObj);
   Object.defineProperty(window, "__racerStats", { get: () => statsObj, configurable: true });
 
-  let paused = false, stopped = false, finished = false, active = false, raf = 0, last = performance.now();
+  let paused = false, stopped = false, finished = false, active = false, raf = 0;
+  const frameClock = createFrameClock();
   let finishElapsed = 0, doneCalled = false, finishResult = null, finishInfo = null, flashT = 0, goClearT = 0, eventTip = null, tipKey = "", countShown = "", lastTipT = 0;
   const keys = { l: false, r: false, brake: false, turbo: false };
   const drag = { id: null, sx: 0, sy: 0, steer: 0, brake: false, active: false };
@@ -71,10 +75,10 @@ export async function start(root, args = {}) {
       cancelAnimationFrame(raf); raf = 0;
       setActive(false);
       audio.setPaused(true);
-      hud.renderGoals(goalsFor(track, records, { place: p.place, time: Math.round(p.time * 10) / 10, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit }));
+      hud.renderGoals(pauseGoalsFor(track, records, p));
       try { hud.el.resume.focus({ preventScroll: true }); } catch {}
     } else {
-      last = performance.now();
+      frameClock.reset();
       audio.setPaused(false);
       if (p.wait <= 0 && !p.over) setActive(true);
       raf = requestAnimationFrame(loop);
@@ -216,8 +220,7 @@ export async function start(root, args = {}) {
   }
   function loop(now) {
     if (stopped || paused) return;
-    const raw = Math.max(0, (now - last) / 1000); last = now;
-    const steps = frameSteps(raw);
+    const steps = frameClock.steps(now);
     const dt = steps.reduce((sum, step) => sum + step, 0);
     let events = [];
     if (!finished) {
@@ -263,6 +266,7 @@ export async function start(root, args = {}) {
 
   resize();
   requestAnimationFrame(() => { if (!stopped) resize(); });
-  raf = requestAnimationFrame(loop);
+  if (startPausedFor(document)) pause(true);
+  else raf = requestAnimationFrame(loop);
   return stop;
 }
