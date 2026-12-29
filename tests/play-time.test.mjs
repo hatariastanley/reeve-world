@@ -56,3 +56,10 @@ test("legacy same-day access migrates once, not on each page load", () => {
   assert.equal(load().credit("one","yes"),0);
   assert.equal(load().credit("three","yes"),10);
 });
+
+test("the clock still runs out when the browser stops saving", () => {
+  const values = new Map([[PLAY_TIME.KEY, JSON.stringify({ms:60000,minutes:10,day:"x",earned:[]})]]);
+  const clock = PLAY_TIME.create({lock:true,hist:[]}, {getItem:k=>values.get(k), setItem(){ throw new Error("full"); }});
+  for (let i = 0; i < 120; i++) clock.spend(500);
+  assert.equal(clock.locked,true);
+});

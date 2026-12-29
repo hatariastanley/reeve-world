@@ -35,7 +35,32 @@ if (!db.rooms || typeof db.rooms !== "object" || Array.isArray(db.rooms)) db.roo
 db.math = window.MATH_GAME.clean(db.math);
 db.lab = SCIENCE_LAB.clean(db.lab);
 db.hideout = window.HIDEOUT_GAME.clean(db.hideout, db);
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage blocked */ } };
+// Another tab may have saved since this one loaded: keep its sections unless this tab changed them too.
+const texts = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, JSON.stringify(v)]));
+const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+let seen = texts(stored()), mine = texts(db);
+function replace(k, v) {
+  const old = db[k], both = old && v && typeof old === "object" && typeof v === "object";
+  if (both && Array.isArray(old) && Array.isArray(v)) old.splice(0, old.length, ...v);
+  else if (both && !Array.isArray(old) && !Array.isArray(v)) { Object.keys(old).forEach(x => delete old[x]); Object.assign(old, v); }
+  else db[k] = v;
+}
+function sync() {
+  const latest = stored(), theirs = texts(latest);
+  for (const k of Object.keys(theirs)) {
+    if (theirs[k] === seen[k]) continue;
+    if (JSON.stringify(db[k]) === mine[k]) { replace(k, latest[k]); mine[k] = theirs[k]; }
+    else if (k === "hist") {
+      const key = h => `${h.at}:${h.id}`, before = new Set(JSON.parse(seen.hist || "[]").map(key)), now = new Set(latest.hist.map(key)), own = new Set(db.hist.map(key));
+      db.hist = [...db.hist.filter(h => !before.has(key(h)) || now.has(key(h))), ...latest.hist.filter(h => !before.has(key(h)) && !own.has(key(h)))].sort((a, b) => a.at - b.at);
+    }
+  }
+  seen = theirs;
+}
+const save = () => {
+  sync();
+  try { localStorage.setItem(KEY, JSON.stringify(db)); seen = mine = texts(db); } catch { /* storage blocked */ }
+};
 let store;
 try { store = window.localStorage; } catch {}
 const playTime = PLAY_TIME.create(db, store);
@@ -176,12 +201,7 @@ window.addEventListener("pageshow", syncGame);
 window.addEventListener("storage", e => {
   if (e.key !== PLAY_TIME.KEY && e.key !== KEY) return;
   const before = [db.lock, locked(), playTime.minutes].join();
-  if (e.key === KEY && e.newValue) {
-    try {
-      const {lock} = JSON.parse(e.newValue);
-      if (typeof lock === "boolean") db.lock = lock;
-    } catch {}
-  }
+  if (e.key === KEY) sync();
   playTime.load();
   if (playing) syncGame();
   else if (app.querySelector(".launch")) {
@@ -256,7 +276,7 @@ function raceMenu() {
       const rec = RACE.recordOf(db.races,k), goals = RACE.goalsFor(k,db.races);
       return `<button class="door circuit" style="--stripe:${t.edge[0]};--sky:${t.sky[1]}" data-do="race" data-id="${k}">
         <small>0${i+1} / ${goals.filter(g=>g.done).length} of ${goals.length} goals</small><b>${t.name}</b>
-        <span>${rec.best ? `Best ${rec.best}s` : `Target ${t.par[0]}s`} · ${rec.wins} wins</span>
+        <span>${rec.best ? `Best ${rec.best}s` : `Target ${t.par[0]}s`} · Rivals level ${Math.min(rec.wins,3)+1} of 4</span>
         <span>${goals.find(g=>!g.done)?.label || "All goals complete!"} →</span></button>`;
     }).join("")}</div>`);
 }
@@ -308,7 +328,7 @@ function drawAll() {
 const inSpace = t => ALL.filter(s => s.topic === t);
 function spaceView(t) {
   run = null;
-  if (GATED.includes(t) && locked()) { history.replaceState(null, ""); return home(); }
+  if (GATED.includes(t) && locked()) return fromHome(home);
   if (t === "lab") {
     show("",false);
     return SCIENCE_LAB.start(app, db.lab, save);
@@ -357,7 +377,7 @@ function guess(b) {
 /* ---------- reading ---------- */
 function enter(view, space) {
   const at = history.state?.inside;
-  if (!at || (at === "space" && view !== "space")) history.pushState({ inside: view, space: space || history.state?.space }, "");
+  if (!at || (at === "space" && view !== "space")) history.pushState({ inside: view, space: space || history.state?.space, depth: (history.state?.depth || 0) + 1 }, "");
 }
 function openStory(id) {
   const s = byId(id); if (!s) return;
@@ -487,6 +507,13 @@ const goHome = () => {
   if (littleLab) { location.replace(`explore/#/home/${explorer}`); return; }
   if (history.state?.inside) { leaving = true; history.back(); } else home();
 };
+// Return to the home entry first, so Home and the browser's Back stay one step apart.
+let afterHome = null;
+function fromHome(open) {
+  const depth = history.state?.depth;
+  if (!depth) return open();
+  leaving = true; afterHome = open; history.go(-depth);
+}
 const actions = {
   voices: () => {
     stopVoice();
@@ -496,10 +523,9 @@ const actions = {
   pauseGame, app: b => openApp(b.dataset.id),
   goRead: () => {
     sheet.close();
-    if (history.state?.inside) history.replaceState({inside:"space",space:"stories"},"");
-    openApp("stories");
+    fromHome(() => openApp("stories"));
   },
-  play: b => { history.replaceState({ inside: "space", space: b.dataset.id }, ""); spaceView(b.dataset.id); },
+  play: b => fromHome(() => openApp(b.dataset.id)),
   paint: b => { paint = b.dataset.id; raceMenu(); app.querySelector(`[data-id="${paint}"]`).focus(); }, sound: () => { sound = !sound; raceMenu(); app.querySelector("[data-do=sound]").focus(); },
   race: b => startRace(b.dataset.id), room: b => startRoom(b.dataset.id), hint: () => room?.hint(),
   lock: () => { db.lock = !db.lock; save(); grown(); }, game: () => openApp("capitals"), guess, nextGuess: () => { game.n++; gameView(); },
@@ -551,6 +577,7 @@ window.addEventListener("popstate", () => {
     return;
   }
   leaving = false;
+  if (afterHome) { const open = afterHome; afterHome = null; run = null; return open(); }
   const state = history.state;
   state?.inside === "space" ? spaceView(state.space) : home();
 });

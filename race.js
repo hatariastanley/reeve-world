@@ -147,10 +147,11 @@ function build(T) {
 
 function cornerSpeed(T, curve) { return TOP * clamp(1 - .048 * Math.abs(curve / T.curve), .66, 1); }
 
-function createSim(T, segs) {
+function createSim(T, segs, wins = 3) {
+  const ease = [.93, .945, .96][wins] || .97;
   const at = z => segs[clamp(Math.floor(z / SEG), 0, segs.length - 1)];
   const brakeDecel = TOP * 1.85, accel = TOP * .54;
-  const cars = RIVALS.map((r, i) => ({ ...r, pace: r.pace * (T.pace || 1), z: r.start * SEG, x: r.x, speed: 0, boost: 0, boostCd: 0, delay: .08 + i * .04 }));
+  const cars = RIVALS.map((r, i) => ({ ...r, pace: r.pace * ease * (T.pace || 1), corner: r.corner * ease, z: r.start * SEG, x: r.x, speed: 0, boost: 0, boostCd: 0, delay: .08 + i * .04 }));
   const p = { pos: 0, x: 0, speed: 0, steer: 0, tilt: 0, slide: false, offroad: false, boost: 0, fuel: 0, stars: 0, turboUses: 0, conesHit: 0, offroadTime: 0, topSpeed: 0, passes: 0, time: 0, wait: 3, over: false, slip: 0, cleanLine: 0, bump: 0, lastPlace: 6, place: 6 };
   const place = () => 1 + cars.filter(c => c.z > p.pos).length;
   function rivalLine(c) {
@@ -184,7 +185,7 @@ function createSim(T, segs) {
       const s = at(c.z + k * SEG), vl = cornerSpeed(T, s.curve) * c.corner, dist = Math.max(0, k * SEG - SEG * .5);
       lim = Math.min(lim, Math.sqrt(vl * vl + 2 * brakeDecel * dist));
     }
-    const rb = gap > 90 * SEG ? .975 : gap < -55 * SEG ? 1.02 : 1;
+    const rb = gap > 0 ? 1 - .3 * clamp((gap / SEG - 12 - 8 * cars.indexOf(c)) / 130, 0, 1) : gap < -55 * SEG ? 1.02 : 1;
     lim *= rb;
     if (c.speed < lim) c.speed = Math.min(lim, c.speed + accel * .9 * dt);
     else c.speed = Math.max(lim, c.speed - brakeDecel * dt);
@@ -216,12 +217,12 @@ function createSim(T, segs) {
     const onLine = Math.abs(cNow) > .8 && Math.abs(p.x - sNow.line) < .22 && !p.slide;
     p.cleanLine = mix(p.cleanLine, onLine ? 1 : 0, Math.min(1, dt * 5));
     if (!p.slide && p.speed > vLim * 1.055) { p.slide = true; ev.push({ type: "slide" }); }
-    if (p.slide && p.speed <= vLim * .93) p.slide = false;
+    if (p.slide && p.speed <= vLim * (braking ? .93 : .60)) p.slide = false;
     const overRatio = Math.max(0, p.speed / vLim - 1);
     const topGoal = TOP * (p.boost > 0 ? 1.26 : 1) * (1 + .07 * p.slip + .05 * p.cleanLine);
     if (p.slide) {
       if (braking) p.speed = Math.max(0, p.speed - brakeDecel * dt);
-      else p.speed = Math.max(vLim * .84, p.speed - TOP * 1.55 * Math.max(.12, overRatio) * dt);
+      else p.speed = Math.max(vLim * .58, p.speed - TOP * 1.55 * Math.max(.25, overRatio) * dt);
     } else if (braking) p.speed = Math.max(0, p.speed - brakeDecel * dt);
     else if (p.speed < topGoal) p.speed = Math.min(topGoal, p.speed + accel * (p.boost > 0 ? 1.7 : 1) * (1 - .42 * p.speed / topGoal) * dt);
     else p.speed = Math.max(topGoal, p.speed - TOP * .5 * dt);
@@ -230,7 +231,7 @@ function createSim(T, segs) {
     p.tilt = mix(p.tilt, input.steer || 0, Math.min(1, dt * 11));
     const steerRate = 2.05 * clamp(rate, .3, 1.05) * (1 - .5 * Math.min(1, overRatio)) * (p.offroad ? .72 : 1);
     p.x += (input.steer || 0) * dt * steerRate;
-    p.x += cNow * dt * .25 * rate * rate * (1 + overRatio * 4.5);
+    p.x += cNow * dt * .25 * rate * rate * (1 + overRatio * 7);
     p.offroad = Math.abs(p.x) > 1.02;
     if (p.offroad) { p.speed = Math.max(TOP * .28, p.speed - TOP * 2.3 * dt); p.offroadTime += dt; }
     p.x = clamp(p.x, -1.75, 1.75);
@@ -809,7 +810,7 @@ const CSS = `
 function start(root, opts = {}) {
   const { track: id, paint = "red", sound = true, done, onActive, records } = opts;
   const T = TRACKS[id] || TRACKS.city;
-  const segs = build(T), sim = createSim(T, segs), p = sim.p;
+  const segs = build(T), sim = createSim(T, segs, recordOf(records, id).wins), p = sim.p;
   const audio = createAudio(!!sound);
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pipsHtml = Array.from({ length: 8 }, () => "<i></i>").join("");

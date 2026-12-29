@@ -25,7 +25,7 @@ Finish a story at reading pace or listen to it, then complete the quiz, to bank 
 
 Turbo Racer, Coast Rescue, Escape Rooms, Island Workshop and World Tour share the clock. It stops on pause, loss of focus, game results and menus. Press P to pause. Non-racing games also pause after 90 seconds without input. Warnings appear at one minute and 15 seconds. Reading, Math Quest, Science Lab and both Little Explorers profiles stay free.
 
-Steer with arrows or drag across the road, brake with Down and use Space for turbo. Each circuit saves seven goals and a personal best. In Coast Rescue, click an adjacent square or use arrows, H for a hint, U for undo and M for sound. Try to earn three stars by bringing everyone back with the least fuel. Escape Rooms save solved clues between visits.
+Steer with arrows or drag across the road, brake with Down and use Space for turbo. Each circuit saves seven goals and a personal best. Its rivals start gently and get faster after each of the first three wins there. Sliding through a bend costs more speed than braking for it. In Coast Rescue, click an adjacent square or use arrows, H for a hint, U for undo and M for sound. Try to earn three stars by bringing everyone back with the least fuel. Escape Rooms save solved clues between visits.
 
 ## Family activities
 

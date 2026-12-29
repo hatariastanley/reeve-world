@@ -17,3 +17,27 @@ test("finishing a race preserves faster legacy times and completed goals", () =>
   assert.equal(second.medal, "gold");
   assert.ok(RACE.goalsFor("city", {city:second}).every(g => g.done));
 });
+
+test("rivals start gently on a new circuit and speed up with wins", () => {
+  const {build, createSim} = RACE._test, T = RACE.TRACKS.city, segs = build(T);
+  const pace = wins => createSim(T, segs, wins).cars[0].pace;
+  assert.ok(pace(0) < pace(1) && pace(1) < pace(2) && pace(2) < pace(3));
+  assert.equal(pace(9), pace(3));
+});
+
+test("sliding into a bend loses more speed than braking for it", () => {
+  const {build, createSim, cornerSpeed} = RACE._test, T = RACE.TRACKS.space, segs = build(T);
+  const bend = segs.findIndex((s, i) => segs.slice(i, i + 12).every(x => x.curve / T.curve > 1));
+  assert.ok(bend > 0);
+  const lowest = brakes => {
+    const sim = createSim(T, segs), p = sim.p;
+    Object.assign(p, {wait:0, pos:bend * 200, speed:RACE._test.TOP});
+    let low = p.speed;
+    for (let i = 0; i < 60; i++) {
+      sim.step(1/60, {steer:0, brake:brakes && p.speed > cornerSpeed(T, sim.at(p.pos).curve)});
+      low = Math.min(low, p.speed);
+    }
+    return low;
+  };
+  assert.ok(lowest(true) > lowest(false));
+});

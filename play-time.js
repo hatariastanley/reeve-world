@@ -7,8 +7,9 @@ const format = ms => {
 };
 
 function create(db, store, today = () => new Date().toDateString()) {
-  let state;
+  let state, unsaved = false;
   function load() {
+    if (unsaved) return;
     try {
       const data = JSON.parse(store.getItem(KEY));
       if (!data || !Number.isFinite(data.ms)) return;
@@ -19,7 +20,7 @@ function create(db, store, today = () => new Date().toDateString()) {
     } catch {}
   }
   function commit() {
-    try { store.setItem(KEY, JSON.stringify(state)); } catch {}
+    try { store.setItem(KEY, JSON.stringify(state)); unsaved = false; } catch { unsaved = true; }
   }
   load();
   if (!state) {
