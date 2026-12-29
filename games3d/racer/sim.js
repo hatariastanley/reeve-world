@@ -1,5 +1,5 @@
 const DS = 2, SUB = 1 / 120, MAX_STEER = 0.62, WHEELBASE = 2.7;
-const STARS_PER_TURBO = 8, COUNTDOWN = 3, START_S = 2, RUNOFF = 3.4, WALL_REST = 0.18, GRAV = 9.8;
+const STARS_PER_TURBO = 8, COUNTDOWN = 3, START_S = 2, RUNOFF = 3.4, WALL_REST = 0.18, GRAV = 9.8, LAST_PUSH = 30;
 const TOP = 46, BRAKE = 26, GRIP = 13.5, ENGINE = 12.5;
 
 const TRACKS = {
@@ -302,7 +302,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
 
   const p = {
     position: { x: 0, y: 0, z: 0 }, heading: course.heading(START_S), speed: 0, lateral: 0, slide: false, offroad: false,
-    progress: START_S, lap: 1, place: 6, stars: 0, turboUses: 0, conesHit: 0, time: 0, over: false,
+    progress: START_S, lap: 1, place: 6, stars: 0, turboUses: 0, conesHit: 0, time: 0, over: false, unfinished: false,
     wait: COUNTDOWN, s: START_S, offset: 0, vx: 0, vz: 0, total: START_S, lapsCompleted: 0,
     boost: 0, fuel: 0, turboReady: false, draft: 0, bump: 0, slip: 0, steer: 0, steerAngle: 0, brake: false,
     offroadTime: 0, topSpeed: 0, passes: 0, lastPlace: 6, wheelSpin: 0, recovered: 0, stuck: 0, wrong: 0,
@@ -327,6 +327,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
   });
 
   let acc = 0, prevTurbo = false, raceTime = 0, goEmitted = false, resultLocked = false, cornerT = 0, cornerOK = false;
+  let allRivalsAt = -1;
 
   function rank() {
     const list = [{ ref: p, fin: p.finished, ft: p.finishTime, total: p.total }].concat(rivals.map(r => ({ ref: r, fin: r.finished, ft: r.finishTime, total: r.total })));
@@ -606,6 +607,17 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
       rank();
       p.finishedPlace = p.place;
       events.push({ type: "finish", place: p.place, time: raceTime });
+    } else if (!p.over) {
+      if (allRivalsAt < 0 && rivals.every(r => r.finished)) {
+        allRivalsAt = raceTime;
+        events.push({ type: "lastPush" });
+      }
+      if (allRivalsAt >= 0 && raceTime - allRivalsAt >= LAST_PUSH) {
+        p.over = true; p.finished = true; p.unfinished = true; p.finishTime = raceTime; p.lap = laps;
+        rank();
+        p.finishedPlace = p.place;
+        events.push({ type: "finish", place: p.place, time: raceTime, unfinished: true });
+      }
     }
   }
 
@@ -631,7 +643,8 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     player: p, p, rivals, cars: rivals,
     step, useTurbo, place: () => p.place, rank,
     get raceTime() { return raceTime; },
-    constants: { ...phys, STARS_PER_TURBO, COUNTDOWN, START_S, SUB }
+    get lastPushLeft() { return allRivalsAt >= 0 && !p.over ? Math.max(0, LAST_PUSH - (raceTime - allRivalsAt)) : 0; },
+    constants: { ...phys, STARS_PER_TURBO, COUNTDOWN, START_S, SUB, LAST_PUSH }
   };
   return sim;
 }
@@ -642,5 +655,6 @@ export const rivalFade = (depth, lat = 0) => {
   return 1 - near * aligned;
 };
 export const PHYS = { TOP, BRAKE, GRIP, ENGINE, MAX_STEER, WHEELBASE, STARS_PER_TURBO, COUNTDOWN, START_S, SUB };
+export { LAST_PUSH };
 export { TRACKS, STARS_PER_TURBO, LAPS };
 const LAPS = TRACKS.city.laps;

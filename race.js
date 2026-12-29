@@ -65,19 +65,20 @@ function goalDefs(trackId) {
 }
 function goalsFor(trackId, records, live, threeD = false) {
   const T = TRACKS[trackId] || TRACKS.city, rec = recordOf(records, trackId);
-  const par = threeD ? T.par3d : T.par[0];
+  const par = threeD ? T.par3d : T.par[0], unfinished = !!(live && live.unfinished);
   return GOALS.map(g => ({
     id: g.id,
     label: g.id === "time" ? `Beat ${par} seconds` : (typeof g.label === "function" ? g.label(T) : g.label),
-    done: !!(rec.goals && rec.goals[g.id]) || !!(live && (g.id === "time" ? live.time <= par : g.test(live, T)))
+    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && g.id === "time") && (g.id === "time" ? live.time <= par : g.test(live, T)))
   }));
 }
 function mergeRecord(prev, r) {
   const base = recordOf({ x: prev }, "x");
   const goals = { ...base.goals };
-  for (const g of r.goals || []) if (g.done) goals[g.id] = true;
+  const unfinished = !!r.unfinished;
+  for (const g of r.goals || []) if (g.done && !(unfinished && g.id === "time")) goals[g.id] = true;
   return {
-    best: base.best == null || r.time < base.best ? r.time : base.best,
+    best: unfinished ? base.best : base.best == null || r.time < base.best ? r.time : base.best,
     best3d: base.best3d,
     bestPlace: base.bestPlace ? Math.min(base.bestPlace, r.place) : r.place,
     wins: base.wins + (r.place === 1 ? 1 : 0),
@@ -88,6 +89,9 @@ function mergeRecord(prev, r) {
     medal: betterMedal(base.medal, r.medal),
     goals
   };
+}
+function commitRecord(latest, r) {
+  return mergeRecord(recordOf({ x: latest }, "x"), r);
 }
 
 function build(T) {
@@ -751,6 +755,7 @@ const CSS = `
 .rw-pause-btn{pointer-events:auto;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1.5px solid #ffffff44;border-radius:50%;background:#0b0820d9;color:#fff;font-size:1rem;line-height:1;touch-action:manipulation;flex:none}
 .rw-pause-btn:hover{background:#2b2450}
 .rw-pause-btn[aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+.rw-pause-btn svg{display:block;width:13px;height:13px;fill:currentColor}
 .rw-track{position:absolute;left:12px;right:12px;top:48px;height:6px;border-radius:99px;background:#0b0820b3;border:1px solid #ffffff1f;z-index:2;pointer-events:none}
 .rw-track i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--lime))}
 .rw-track b{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);box-shadow:0 0 0 1px #ffffff55}
@@ -826,7 +831,7 @@ function start(root, opts = {}) {
         <span id="r-pos" class="rw-pill rw-pos">🏁 6th / 6</span>
         <span id="r-time" class="rw-pill rw-time">⏱ 0.0</span>
         <span id="r-star" class="rw-pill rw-stars">⭐ <b id="r-star-n">0</b><span class="rw-fuel" id="r-fuel" aria-label="Turbo charge">${pipsHtml}</span></span>
-        <button class="rw-pause-btn" id="r-pause" type="button" aria-label="Pause race" aria-pressed="false">⏸</button>
+        <button class="rw-pause-btn" id="r-pause" type="button" aria-label="Pause race" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="3" width="5" height="18" rx="1.4"/><rect x="14" y="3" width="5" height="18" rx="1.4"/></svg></button>
       </div>
       <div class="track-bar rw-track" aria-hidden="true"><i id="r-prog"></i>${dotsHtml}</div>
       <div class="rw-coach" data-tone="info"><b>Coach</b><span id="r-tip" role="status" aria-live="polite">Get ready!</span></div>
@@ -984,16 +989,19 @@ function start(root, opts = {}) {
     audio.setPaused(true);
     const timeR = Math.round(p.time * 10) / 10;
     const medal = medalFor(place);
-    const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit };
+    const unfinished = !!p.unfinished;
+    const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit, unfinished };
     const prev = recordOf(records, id);
     const goals = goalsFor(id, records, live);
     const newGoals = goals.filter(gr => gr.done && !(prev.goals && prev.goals[gr.id])).map(gr => gr.id);
     const result = {
       track: id, place, time: timeR, stars: p.stars, totalStars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit,
       offroadTime: Math.round(p.offroadTime * 10) / 10, topSpeed: Math.round(p.topSpeed / TOP * 280), passes: p.passes,
-      clean: p.conesHit === 0, medal, goals, newGoals, bestTime: prev.best, newBest: prev.best == null || timeR < prev.best
+      clean: p.conesHit === 0, medal, goals, newGoals, unfinished, bestTime: prev.best,
+      newBest: !unfinished && (prev.best == null || timeR < prev.best)
     };
     result.record = mergeRecord(prev, result);
+    result.commit = latest => commitRecord(latest, result);
     audio.sfx("finish");
     if (typeof done === "function") done(result);
   }
@@ -1297,5 +1305,5 @@ function simulate(trackId, skill = 1) {
   return { place: sim.place(), time: Math.round(p.time * 10) / 10, stars: p.stars, conesHit: p.conesHit, turboUses: p.turboUses, topSpeed: Math.round(p.topSpeed / TOP * 280) };
 }
 
-window.RACE = { TRACKS, PAINT, start, goalsFor, goalDefs, recordOf, mergeRecord, _test: { build, createSim, cornerSpeed, simulate, TOP, SEG, LENGTH, GOALS } };
+window.RACE = { TRACKS, PAINT, start, goalsFor, goalDefs, recordOf, mergeRecord, commitRecord, _test: { build, createSim, cornerSpeed, simulate, TOP, SEG, LENGTH, GOALS } };
 })();

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 global.window = global;
 await import("../race.js");
 await import("../progress.js");
-const { goalDefs, goalsFor, par3d, recordOf, merge3DRecord } = await import("../games3d/racer/goals.js");
+const { goalDefs, goalsFor, par3d, recordOf, merge3DRecord, finish3DResult, commit3DRecord } = await import("../games3d/racer/goals.js");
 
 const TRACKS = ["city", "desert", "space"];
 
@@ -136,4 +136,52 @@ test("progress merge keeps the best 3D time across tabs while preserving 2D best
   const oldNum = PROGRESS.merge("races", { city: 47 }, { city: 47 }, { city: { best: 46, best3d: 81 } });
   assert.equal(oldNum.city.best, 46);
   assert.equal(oldNum.city.best3d, 81);
+});
+
+test("an unfinished 3D race saves no best time and no time goal but still counts as a race", () => {
+  for (const track of TRACKS) {
+    const live = { place: 6, time: 40, stars: 14, turboUses: 3, conesHit: 1, unfinished: true };
+    const goals = goalsFor(track, {}, live);
+    assert.equal(goals.find(g => g.id === "time").done, false, `${track}: an unfinished race never completes the time goal, even under par`);
+    const prev = recordOf({ [track]: { best: 45, best3d: 81, races: 2, wins: 1, bestPlace: 2, stars: 10, turboUses: 2, cleanRaces: 1, medal: "silver", goals: { finish: true } } }, track);
+    const result = finish3DResult(track, { [track]: prev }, live, { offroadTime: 0, topSpeed: 0, passes: 0 });
+    assert.equal(result.unfinished, true);
+    assert.equal(result.newBest, false, `${track}: an unfinished race is not a new best`);
+    assert.equal(result.bestTime, 81, `${track}: the previous 3D best is reported`);
+    const rec = result.record;
+    assert.equal(rec.best3d, 81, `${track}: an unfinished race leaves the 3D best alone`);
+    assert.equal(rec.best, 45, `${track}: an unfinished race leaves the 2D best alone`);
+    assert.equal(rec.races, 3, `${track}: an unfinished race counts as a race`);
+    assert.equal(rec.wins, 1, `${track}: an unfinished race is not a win`);
+    assert.equal(rec.medal, "silver", `${track}: an unfinished race cannot take the best medal`);
+    assert.equal(rec.goals.time, undefined, `${track}: the time goal is not saved`);
+    assert.equal(rec.goals.finish, true, `${track}: earlier goals are kept`);
+    assert.equal(merge3DRecord(prev, { ...result, goals: [{ id: "time", done: true }] }).goals.time, undefined, `${track}: even a stray time flag is ignored for an unfinished race`);
+  }
+});
+
+test("a 3D race result merges into the latest stored record when it commits", () => {
+  const early = { city: { best: 44, best3d: 84, races: 1, wins: 0, bestPlace: 2, stars: 10, turboUses: 1, cleanRaces: 0, medal: "silver", goals: { finish: true } } };
+  const live = { place: 1, time: 82.5, stars: 20, turboUses: 3, conesHit: 0 };
+  const result = finish3DResult("city", early, live, { offroadTime: 0, topSpeed: 0, passes: 2 });
+  assert.equal(result.newBest, true, "against the snapshot it looked like a new best");
+  assert.equal(result.newGoals.length, 6, "six new goals against the snapshot");
+  const latest = { best: 42, best3d: 79.5, races: 2, wins: 1, bestPlace: 1, stars: 24, turboUses: 2, cleanRaces: 1, medal: "gold", goals: { finish: true, win: true, clean: true } };
+  const committed = result.commit(latest);
+  assert.equal(committed.best, 42, "keeps the faster 2D best from the other tab");
+  assert.equal(committed.best3d, 79.5, "keeps the faster 3D best from the other tab");
+  assert.equal(committed.bestPlace, 1, "keeps the better place from the other tab");
+  assert.equal(committed.medal, "gold", "keeps the best medal");
+  assert.equal(committed.races, 3, "this race still counts on top of the latest record");
+  assert.equal(committed.wins, 2, "this win counts on top of the latest wins");
+  assert.equal(committed.stars, 24);
+  assert.deepEqual(committed.goals, { finish: true, podium: true, win: true, time: true, stars: true, clean: true, turbo: true }, "goals from both tabs are kept");
+  assert.deepEqual(commit3DRecord(latest, result), committed, "the commit helper and the result method agree");
+  const fresh = finish3DResult("city", { city: latest }, live, {});
+  assert.equal(fresh.newBest, false, "a result built after the other tab arrived knows it is not a new best");
+  assert.equal(fresh.bestTime, 79.5);
+  const slower = finish3DResult("city", { city: latest }, { place: 4, time: 90.2, stars: 6, turboUses: 1, conesHit: 2 }, {});
+  assert.equal(slower.newBest, false);
+  assert.equal(slower.record.best3d, 79.5, "a slower race keeps the other tab's 3D best");
+  assert.equal(slower.record.races, 3);
 });

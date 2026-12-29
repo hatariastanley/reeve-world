@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createSim, getCourse, centre, width, elevation, curvature, heading, pointAt, racingOffset, racingPoint, TRACKS, PHYS, rivalFade } from "../games3d/racer/sim.js";
+import { createSim, getCourse, centre, width, elevation, curvature, heading, pointAt, racingOffset, racingPoint, TRACKS, PHYS, LAST_PUSH, rivalFade } from "../games3d/racer/sim.js";
 import { drivers, POLICY_NAMES } from "../games3d/racer/drivers.js";
 import { par3d } from "../games3d/racer/goals.js";
 
@@ -289,4 +289,45 @@ test("races fire overtake, overtaken, near-miss and perfect-corner cues without 
   const da = drivers(a).racingLine, db = drivers(b).racingLine;
   for (let i = 0; i < 1200; i++) { a.step(1 / 60, da); b.step(1 / 60, db); }
   assert.ok(Math.abs(a.player.time - b.player.time) < 1e-12 && Math.abs(a.player.s - b.player.s) < 1e-9, "cue state is deterministic");
+});
+
+test("when every rival has finished, the race calls one last push and ends kindly 30 seconds later with the real place", () => {
+  for (const track of TRACK_IDS) {
+    const sim = createSim({ track, wins: 0, seed: 1 });
+    let lastPush = 0, lastPushAt = -1, finish = null, rivalsDoneAt = -1, endedEarly = false;
+    for (let i = 0; i < 200000 && !sim.player.over; i++) {
+      const evs = sim.step(1 / 30, { steer: 0, brake: false, turbo: false });
+      for (const ev of evs) {
+        if (ev.type === "lastPush") { lastPush++; lastPushAt = sim.raceTime; }
+        if (ev.type === "finish") finish = ev;
+      }
+      const allDone = sim.rivals.every(r => r.finished);
+      if (allDone && rivalsDoneAt < 0) rivalsDoneAt = sim.raceTime;
+      if (rivalsDoneAt >= 0 && sim.player.over && sim.raceTime < rivalsDoneAt + LAST_PUSH - 0.05) endedEarly = true;
+    }
+    assert.equal(lastPush, 1, `${track}: the last push is called out once`);
+    assert.ok(rivalsDoneAt >= 0 && Math.abs(lastPushAt - rivalsDoneAt) < 0.1, `${track}: the last push fires when the last rival finishes`);
+    assert.ok(sim.player.over, `${track}: the race ends for an idle player`);
+    assert.ok(finish && finish.unfinished === true, `${track}: the finish event is marked unfinished`);
+    assert.equal(sim.player.unfinished, true, `${track}: the player is marked unfinished`);
+    assert.equal(finish.place, 6, `${track}: the real place is kept`);
+    assert.equal(sim.player.place, 6);
+    const gap = finish.time - rivalsDoneAt;
+    assert.ok(gap >= LAST_PUSH - 0.05 && gap <= LAST_PUSH + 0.1, `${track}: ends 30s of race time after the rivals (${gap.toFixed(2)}s)`);
+    assert.equal(endedEarly, false, `${track}: the race never ends before the 30 seconds are up`);
+  }
+  const sim = createSim({ track: "city", wins: 0, seed: 2 });
+  const pol = drivers(sim).racingLine;
+  let lastPush = 0, unfinished = false, finish = null;
+  for (let i = 0; i < 200000 && !sim.player.over; i++) {
+    for (const ev of sim.step(1 / 60, () => pol())) {
+      if (ev.type === "lastPush") lastPush++;
+      if (ev.type === "finish") { finish = ev; if (ev.unfinished) unfinished = true; }
+    }
+  }
+  assert.equal(sim.player.over, true);
+  assert.equal(unfinished, false, "a normal finish is not marked unfinished");
+  assert.equal(lastPush, 0, "a player who finishes before the rivals is never told to make a last push");
+  assert.equal(sim.player.unfinished, false);
+  assert.ok(finish && !finish.unfinished);
 });

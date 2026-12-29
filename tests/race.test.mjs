@@ -59,3 +59,34 @@ test("sliding into a bend loses more speed than braking for it", () => {
     Math.random = random;
   }
 });
+
+test("a 2D result committed later merges into the latest stored record", () => {
+  const early = { city: { best: 46, races: 1, wins: 0, bestPlace: 2, stars: 8, turboUses: 1, cleanRaces: 0, medal: "silver", goals: { finish: true } } };
+  const live = { place: 1, time: 47, stars: 15, turboUses: 2, conesHit: 0, medal: "gold" };
+  const goals = RACE.goalsFor("city", early, live);
+  const result = { track: "city", ...live, goals, newGoals: [], clean: true };
+  const latest = { best: 44, races: 2, wins: 1, bestPlace: 1, stars: 12, turboUses: 2, cleanRaces: 1, medal: "gold", goals: { finish: true, win: true } };
+  const committed = RACE.commitRecord(latest, result);
+  assert.equal(committed.best, 44, "keeps the faster time from the other tab");
+  assert.equal(committed.races, 3, "this race still counts on top of the latest record");
+  assert.equal(committed.wins, 2, "this win counts on top of the latest wins");
+  assert.equal(committed.bestPlace, 1);
+  assert.equal(committed.medal, "gold");
+  assert.equal(committed.goals.win, true, "keeps goals earned in the other tab");
+  assert.equal(committed.goals.time, true, "adds goals earned in this race");
+  assert.equal(committed.goals.clean, true);
+  assert.equal(committed.goals.stars, true);
+  assert.equal(RACE.commitRecord({ best: 46, races: 1 }, result).best, 46, "a slower time never replaces the stored best");
+});
+
+test("an unfinished 2D race saves no best time and no time goal but counts as a race", () => {
+  const prev = { best: 45, races: 1, wins: 0, bestPlace: 1, stars: 8, turboUses: 1, cleanRaces: 0, medal: "gold", goals: { finish: true } };
+  const live = { place: 6, time: 40, stars: 14, turboUses: 3, conesHit: 1, medal: null, unfinished: true };
+  const goals = RACE.goalsFor("city", { city: prev }, live);
+  assert.equal(goals.find(g => g.id === "time").done, false, "an unfinished race never completes the time goal");
+  const rec = RACE.mergeRecord(prev, { track: "city", ...live, goals });
+  assert.equal(rec.best, 45, "an unfinished race leaves the 2D best alone");
+  assert.equal(rec.races, 2, "an unfinished race counts as a race");
+  assert.equal(rec.goals.time, undefined, "the time goal is not saved");
+  assert.equal(RACE.mergeRecord(prev, { track: "city", ...live, goals: [{ id: "time", done: true }] }).goals.time, undefined, "a stray time flag is ignored too");
+});
