@@ -1,5 +1,5 @@
 const CSS = `
-.r3{position:relative;width:100%;height:min(calc(100dvh - 146px),560px);min-height:300px;border:4px solid #6d5fb3;border-radius:22px;background:#07051a;overflow:hidden;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+.r3{position:relative;width:100%;height:min(calc(100dvh - 116px),640px);min-height:300px;border:4px solid #6d5fb3;border-radius:22px;background:#07051a;overflow:hidden;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 .r3 canvas.r3-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .r3-hud{position:absolute;inset:0;pointer-events:none;font-weight:900;color:#fff}
 .r3-tl{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
@@ -23,8 +23,8 @@ const CSS = `
 .r3-speed small{font-size:.68rem;color:#9fb2ff;margin-left:3px}
 .r3-gear{font-size:.66rem;color:#ffd23a;letter-spacing:.1em}
 .r3-count{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font:400 5.4rem/1 Bungee,sans-serif;color:#c6ff4a;text-shadow:0 0 26px rgba(198,255,74,.7),4px 4px 0 #14102b;opacity:0;white-space:nowrap}
-.r3-count.pop{animation:r3pop .82s ease-out}
-@keyframes r3pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}72%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.86)}}
+.r3-count.pop{opacity:1;animation:r3pop 1s ease-out both}
+@keyframes r3pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}92%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:1;transform:translate(-50%,-50%) scale(.94)}}
 .r3-flash{position:absolute;inset:0;pointer-events:none;transition:opacity .2s;opacity:0;background:radial-gradient(circle at 50% 62%, rgba(51,240,255,.32), rgba(51,240,255,0) 62%)}
 .r3-flash.on{opacity:1}
 .r3-pause{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,5,22,.74);pointer-events:auto}
@@ -34,7 +34,7 @@ const CSS = `
 .r3-card p{margin:4px 0 6px;font-size:.86rem;color:#d9d2ff}
 .r3-goals{list-style:none;margin:6px 0;padding:0;display:grid;gap:3px;text-align:left;font-size:.8rem;font-weight:800}
 .r3-goals li{display:flex;gap:6px;align-items:center;color:#cfc8f5}
-.r3-goals li.done{color:#c6ff4a}
+.r3-goals li.r3-goal-done{color:#c6ff4a}
 .r3-keys{font-size:.7rem;color:#a99fd6;margin:5px 0 9px}
 .r3-resume{min-height:42px;padding:7px 22px;border-radius:14px;border:3px solid #14102b;background:#c6ff4a;color:#14102b;font:900 1rem Nunito,sans-serif;cursor:pointer}
 .r3-finish{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .25s}
@@ -67,6 +67,7 @@ export function createHud(root, sim, opts = {}) {
     <canvas class="r3-canvas" aria-label="3D Turbo Racer. Steer with the arrow keys or A and D, hold Down or S to brake, press Space for turbo, press P to pause, or drag on the road to steer and pull down to brake." role="img"></canvas>
     <div class="r3-hud">
       <div class="r3-tl">
+        <span class="r3-pill r3-track">${course.name}</span>
         <span class="r3-pill r3-pos">🏁 6th / 6</span>
         <span class="r3-pill r3-lap">LAP 1/${sim.laps}</span>
         <span class="r3-pill r3-time">⏱ 0.0</span>
@@ -87,7 +88,7 @@ export function createHud(root, sim, opts = {}) {
       <div class="r3-pause" hidden role="dialog" aria-modal="true" aria-labelledby="r3-pause-title">
         <div class="r3-card">
           <h2 id="r3-pause-title">Paused</h2>
-          <p>Race clock frozen. Goals for Neon City:</p>
+          <p>Race clock frozen. Goals for ${course.name}:</p>
           <ul class="r3-goals"></ul>
           <div class="r3-keys">← → steer · ↓ brake · Space turbo · P resume · drag on road to steer</div>
           <button class="r3-resume" type="button">Resume race</button>
@@ -151,9 +152,11 @@ export function createHud(root, sim, opts = {}) {
     setText("pos", el.pos, `🏁 ${ORDINAL(p.place)} / 6`);
     setText("lap", el.lap, `LAP ${p.lap}/${sim.laps}`);
     setText("time", el.time, `⏱ ${p.time.toFixed(1)}`);
-    const kmh = Math.round(clamp01(p.speed / 46) * 280);
+    const top = sim.phys ? sim.phys.TOP : 46;
+    const kmh = Math.round(clamp01(p.speed / top) * 280);
     if (kmh !== last.kmh) { last.kmh = kmh; el.kmh.textContent = String(kmh); }
-    const gear = p.speed < 9 ? 1 : p.speed < 17 ? 2 : p.speed < 25 ? 3 : p.speed < 33 ? 4 : p.speed < 40 ? 5 : 6;
+    const rate = p.speed / top;
+    const gear = rate < 0.2 ? 1 : rate < 0.37 ? 2 : rate < 0.54 ? 3 : rate < 0.72 ? 4 : rate < 0.87 ? 5 : 6;
     if (gear !== last.gear) { last.gear = gear; el.gear.textContent = `GEAR ${gear}${p.boost > 0 ? " · BOOST" : ""}`; }
     const fuel = p.fuel;
     if (fuel !== last.fuel) {
@@ -178,7 +181,7 @@ export function createHud(root, sim, opts = {}) {
   function hideFinish() { el.finish.classList.remove("on"); }
   function setPaused(on) { el.pause.hidden = !on; el.pauseBtn.setAttribute("aria-pressed", String(on)); el.pauseBtn.setAttribute("aria-label", on ? "Resume race" : "Pause race"); }
   function renderGoals(goals) {
-    el.goals.innerHTML = goals.map(g => `<li class="${g.done ? "done" : ""}"><b>${g.done ? "✓" : "○"}</b><span>${g.label}</span></li>`).join("");
+    el.goals.innerHTML = goals.map(g => `<li class="${g.done ? "r3-goal-done" : ""}"><b>${g.done ? "✓" : "○"}</b><span>${g.label}</span></li>`).join("");
   }
   function dispose() {
     style.remove();

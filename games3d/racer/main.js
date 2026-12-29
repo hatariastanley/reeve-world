@@ -1,56 +1,14 @@
-import { createSim, PHYS } from "./sim.js";
+import { createSim, TRACKS, PHYS } from "./sim.js";
 import { createRenderer } from "./render.js";
 import { createAudio } from "./audio.js";
 import { createHud } from "./hud.js";
+import { goalsFor, recordOf, merge3DRecord, medalFor } from "./goals.js";
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
 const ordinal = n => ORD[n - 1] || `${n}th`;
-const PAR = [85, 92, 100];
-const GOALS = [
-  { id: "finish", label: "Finish the race", test: r => r.place >= 1 },
-  { id: "podium", label: "Finish in the top 3", test: r => r.place <= 3 },
-  { id: "win", label: "Win the race", test: r => r.place === 1 },
-  { id: "time", label: `Beat ${PAR[0]}s`, test: r => r.time <= PAR[0] },
-  { id: "stars", label: "Collect 12 stars in a race", test: r => r.stars >= 12 },
-  { id: "clean", label: "Finish with no cone hits", test: r => r.conesHit === 0 },
-  { id: "turbo", label: "Use turbo twice in a race", test: r => r.turboUses >= 2 }
-];
-const MEDALS = { gold: 3, silver: 2, bronze: 1 };
-const medalFor = place => place === 1 ? "gold" : place === 2 ? "silver" : place === 3 ? "bronze" : null;
-const betterMedal = (a, b) => (MEDALS[b] || 0) > (MEDALS[a] || 0) ? b : a || null;
-function recordOf(records, track) {
-  const raw = records && records[track];
-  if (typeof raw === "number") return { best: raw, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
-  if (raw && typeof raw === "object") return {
-    best: typeof raw.best === "number" ? raw.best : (typeof raw.time === "number" ? raw.time : null),
-    bestPlace: raw.bestPlace || 0, wins: raw.wins || 0, races: raw.races || 0, stars: raw.stars || 0, turboUses: raw.turboUses || 0,
-    cleanRaces: raw.cleanRaces || 0, medal: raw.medal || null, goals: raw.goals && typeof raw.goals === "object" ? raw.goals : {}
-  };
-  return { best: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
-}
-function goalsFor(records, live) {
-  const rec = recordOf(records, "city");
-  return GOALS.map(g => ({ id: g.id, label: g.label, done: !!(rec.goals && rec.goals[g.id]) || !!(live && g.test(live)) }));
-}
-function mergeRecord(prev, r) {
-  const goals = { ...prev.goals };
-  for (const g of r.goals || []) if (g.done) goals[g.id] = true;
-  return {
-    best: prev.best == null || r.time < prev.best ? r.time : prev.best,
-    bestPlace: prev.bestPlace ? Math.min(prev.bestPlace, r.place) : r.place,
-    wins: prev.wins + (r.place === 1 ? 1 : 0),
-    races: prev.races + 1,
-    stars: Math.max(prev.stars, r.stars),
-    turboUses: Math.max(prev.turboUses, r.turboUses),
-    cleanRaces: prev.cleanRaces + (r.conesHit === 0 ? 1 : 0),
-    medal: betterMedal(prev.medal, r.medal),
-    goals
-  };
-}
-
 export async function start(root, args = {}) {
-  const track = "city";
+  const track = TRACKS[args.track] ? args.track : "city";
   const sound = args.sound !== false;
   const done = typeof args.done === "function" ? args.done : null;
   const onActive = typeof args.onActive === "function" ? args.onActive : null;
@@ -60,7 +18,7 @@ export async function start(root, args = {}) {
   const seed = args.seed != null ? args.seed : ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sim = createSim({ track, wins, seed });
-  const p = sim.player;
+  const p = sim.player, phys = sim.phys;
   const audio = createAudio(sound);
   if (root) root.innerHTML = "";
   const hud = createHud(root, sim, { paint: args.paint });
@@ -86,7 +44,7 @@ export async function start(root, args = {}) {
   const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); cleanups.push(() => t.removeEventListener(ev, fn, opt)); };
 
   const setActive = on => { if (active === on) return; active = on; try { if (onActive) onActive(on); } catch {} };
-  const nextGoal = goalsFor(records).find(g => !g.done);
+  const nextGoal = goalsFor(track, records).find(g => !g.done);
   const goalLabel = `GOAL: ${nextGoal ? nextGoal.label : "Win the race!"}`;
 
   function resize() {
@@ -112,7 +70,7 @@ export async function start(root, args = {}) {
       cancelAnimationFrame(raf); raf = 0;
       setActive(false);
       audio.setPaused(true);
-      hud.renderGoals(goalsFor(records, { place: p.place, time: Math.round(p.time * 10) / 10, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit }));
+      hud.renderGoals(goalsFor(track, records, { place: p.place, time: Math.round(p.time * 10) / 10, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit }));
       try { hud.el.resume.focus({ preventScroll: true }); } catch {}
     } else {
       last = performance.now();
@@ -129,14 +87,14 @@ export async function start(root, args = {}) {
     const timeR = Math.round(p.time * 10) / 10;
     const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit };
     const prev = recordOf(records, track);
-    const goals = goalsFor(records, live);
+    const goals = goalsFor(track, records, live);
     const newGoals = goals.filter(g => g.done && !(prev.goals && prev.goals[g.id])).map(g => g.id);
     const result = {
       track, place, time: timeR, stars: p.stars, totalStars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit,
-      offroadTime: Math.round(p.offroadTime * 10) / 10, topSpeed: Math.round(p.topSpeed / PHYS.TOP * 280), passes: p.passes,
-      clean: p.conesHit === 0, medal: medalFor(place), goals, newGoals, bestTime: prev.best, newBest: prev.best == null || timeR < prev.best
+      offroadTime: Math.round(p.offroadTime * 10) / 10, topSpeed: Math.round(p.topSpeed / phys.TOP * 280), passes: p.passes,
+      clean: p.conesHit === 0, medal: medalFor(place), goals, newGoals, bestTime: prev.best3d, newBest: prev.best3d == null || timeR < prev.best3d
     };
-    result.record = mergeRecord(prev, result);
+    result.record = merge3DRecord(prev, result);
     finishResult = result;
     finishElapsed = 0;
     hud.showFinish(`<b>${ordinal(place)} place${result.medal ? ` · ${result.medal} medal` : ""}</b><span>${timeR.toFixed(1)} seconds · ${p.stars} stars · ${p.turboUses} boosts</span>`);
@@ -165,8 +123,8 @@ export async function start(root, args = {}) {
     let needBrake = false;
     for (let k = 0; k <= 60; k += 4) {
       const kk = Math.abs(sim.course.racingCurvature(p.s + k));
-      const vl = Math.sqrt(PHYS.GRIP * 0.93 / Math.max(kk, 0.0009));
-      if (p.speed > vl * 1.06 && k * 1.0 < Math.max(0, (p.speed * p.speed - vl * vl) / (2 * PHYS.BRAKE * 0.8)) + 26) { needBrake = true; break; }
+      const vl = Math.sqrt(sim.course.gripAt(p.s + k) * 0.93 / Math.max(kk, 0.0009));
+      if (p.speed > vl * 1.06 && k * 1.0 < Math.max(0, (p.speed * p.speed - vl * vl) / (2 * phys.BRAKE * 0.8)) + 26) { needBrake = true; break; }
     }
     if (needBrake) return "Bend ahead — hold ↓ or BRAKE to slow down!";
     if (p.boost > 0) return "Turbo! Hold your line.";
@@ -255,10 +213,12 @@ export async function start(root, args = {}) {
     const dt = Math.min(0.05, raw);
     let events = [];
     if (!finished) {
-      const steer = clamp((keys.r ? 1 : 0) - (keys.l ? 1 : 0) + drag.steer, -1, 1);
-      const brake = keys.brake || drag.brake;
-      const turbo = keys.turbo && p.fuel >= PHYS.STARS_PER_TURBO && p.boost <= 0;
-      events = sim.step(dt, { steer, brake, turbo });
+      const readInput = () => ({
+        steer: clamp((keys.r ? 1 : 0) - (keys.l ? 1 : 0) + drag.steer, -1, 1),
+        brake: keys.brake || drag.brake,
+        turbo: keys.turbo && p.fuel >= PHYS.STARS_PER_TURBO && p.boost <= 0
+      });
+      events = sim.step(dt, readInput);
       for (const ev of events) { handleEvent(ev); if (finished) break; }
     } else {
       finishElapsed += dt;
@@ -270,7 +230,7 @@ export async function start(root, args = {}) {
     if (stopped) return;
     renderer.render(dt, events, false);
     updateHud(dt);
-    audio.update({ speed: p.speed, top: PHYS.TOP, boost: p.boost > 0, slide: p.slide, offroad: p.offroad, running: p.wait <= 0 && !p.over && !paused });
+    audio.update({ speed: p.speed, top: phys.TOP, boost: p.boost > 0, slide: p.slide, offroad: p.offroad, running: p.wait <= 0 && !p.over && !paused });
     if (!stopped) raf = requestAnimationFrame(loop);
   }
   function stop() {

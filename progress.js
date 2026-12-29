@@ -7,10 +7,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const betterMedal = (a, b) => (MEDALS[b] || 0) > (MEDALS[a] || 0) ? b : a || null;
 
 function raceRecord(raw) {
-  if (typeof raw === "number") return { best: raw, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
-  if (!isObj(raw)) return { best: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
+  if (typeof raw === "number") return { best: raw, best3d: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
+  if (!isObj(raw)) return { best: null, best3d: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
   return {
     best: typeof raw.best === "number" ? raw.best : (typeof raw.time === "number" ? raw.time : null),
+    best3d: typeof raw.best3d === "number" && Number.isFinite(raw.best3d) ? raw.best3d : null,
     bestPlace: raw.bestPlace || 0, wins: raw.wins || 0, races: raw.races || 0,
     stars: raw.stars || 0, turboUses: raw.turboUses || 0, cleanRaces: raw.cleanRaces || 0,
     medal: raw.medal || null, goals: isObj(raw.goals) ? raw.goals : {}
@@ -22,6 +23,7 @@ function mergeRace(ours, theirs) {
   for (const k of new Set([...Object.keys(a.goals), ...Object.keys(b.goals)])) if (a.goals[k] || b.goals[k]) goals[k] = true;
   const merged = {
     best: a.best == null ? b.best : b.best == null ? a.best : Math.min(a.best, b.best),
+    best3d: a.best3d == null ? b.best3d : b.best3d == null ? a.best3d : Math.min(a.best3d, b.best3d),
     bestPlace: a.bestPlace && b.bestPlace ? Math.min(a.bestPlace, b.bestPlace) : (a.bestPlace || b.bestPlace || 0),
     wins: Math.max(a.wins, b.wins),
     races: Math.max(a.races, b.races),

@@ -1,15 +1,67 @@
-const DS = 2, SUB = 1 / 120, TOP = 46, BRAKE = 26, GRIP = 13.5, ENGINE = 12.5, MAX_STEER = 0.62, WHEELBASE = 2.7;
-const STARS_PER_TURBO = 8, COUNTDOWN = 3, START_S = 2, RUNOFF = 3.4, WALL_REST = 0.18;
+const DS = 2, SUB = 1 / 120, MAX_STEER = 0.62, WHEELBASE = 2.7;
+const STARS_PER_TURBO = 8, COUNTDOWN = 3, START_S = 2, RUNOFF = 3.4, WALL_REST = 0.18, GRAV = 9.8;
+const TOP = 46, BRAKE = 26, GRIP = 13.5, ENGINE = 12.5;
 
 const TRACKS = {
   city: {
-    name: "Neon City", laps: 2, width: 14.5,
+    name: "Neon City", laps: 2, width: 14.5, bank: 0,
+    phys: { TOP: 46, BRAKE: 26, GRIP: 13.5, ENGINE: 12.5, MAX_STEER, WHEELBASE },
     points: [
       [-160, 0, 0], [-40, 0, 0], [80, 0, 0], [145, 2, 0.4], [195, 16, 1.5], [225, 50, 3], [232, 95, 4.5], [226, 140, 6],
       [215, 190, 7.5], [195, 235, 9], [160, 265, 10.5], [112, 282, 11.5], [60, 285, 12], [5, 278, 12], [-45, 262, 11.5],
       [-88, 235, 11], [-130, 242, 10.5], [-170, 268, 10], [-225, 282, 9.5], [-282, 262, 8.5], [-325, 218, 7.5],
       [-345, 165, 6.5], [-350, 115, 5.5], [-348, 82, 4.5], [-340, 58, 4], [-322, 42, 3.5], [-300, 38, 3], [-280, 32, 2.5],
       [-255, 20, 2], [-228, 8, 1.2], [-200, 2, 0.5]
+    ]
+  },
+  desert: {
+    name: "Dino Canyon", laps: 2, width: 16, bank: 0,
+    phys: { TOP: 48, BRAKE: 27, GRIP: 12.4, ENGINE: 13.2, MAX_STEER, WHEELBASE },
+    points: [
+      [0, 0, 0], [8, 0, 0], [16, 0, 0], [24, 0, 0], [32, 0, 0], [40, 0, 0], [48, 0, 0], [56, 0, 0], [64, 0, 0], [72, 0, 0],
+      [80, 0, 0], [88, 0, 0], [96, 0, 0], [104, 0, 0], [112.1, 0, 0], [120.1, 0, 0], [128.1, 0, 0], [136.1, 0, 0], [144.1, 0, 0], [152.1, 0, 0],
+      [160.1, 0.3, 0.2], [168, 1.1, 0.4], [175.9, 2.5, 0.6], [183.7, 4.5, 0.8], [191.2, 7.1, 1], [198.6, 10.2, 1.2], [205.8, 13.8, 1.4], [212.6, 17.9, 1.5], [219.1, 22.5, 1.7], [225.3, 27.6, 1.9],
+      [231.1, 33.1, 2.1], [236.5, 39.1, 2.3], [241.4, 45.4, 2.5], [245.9, 52, 2.7], [249.9, 58.9, 2.9], [253.3, 66.2, 3.1], [256.2, 73.6, 3.3], [258.6, 81.3, 3.5], [260.4, 89.1, 3.7], [261.7, 97, 3.9],
+      [262.3, 104.9, 4.1], [262.4, 112.9, 4.3], [261.9, 120.9, 4.5], [260.8, 128.8, 4.7], [259.1, 136.7, 4.9], [256.9, 144.4, 5], [254.2, 151.9, 5.2], [250.8, 159.2, 5.4], [247, 166.2, 5.6], [242.7, 172.9, 5.8],
+      [237.9, 179.3, 6], [232.6, 185.3, 6.2], [226.9, 191, 6.4], [220.8, 196.2, 6.6], [214.4, 200.9, 6.8], [207.6, 205.2, 7], [200.7, 209.2, 7.1], [193.7, 213.2, 7.3], [186.8, 217.2, 7.4], [179.9, 221.2, 7.6],
+      [173, 225.2, 7.7], [166, 229.2, 7.9], [159.1, 233.2, 8], [152.2, 237.2, 8.1], [145.2, 241.2, 8.3], [138.3, 245.2, 8.4], [131.4, 249.2, 8.6], [124.4, 253.2, 8.7], [117.5, 257.2, 8.9], [110.6, 261.2, 9],
+      [103.6, 265.2, 9.1], [96.7, 269.2, 9.3], [89.8, 273.2, 9.4], [82.8, 277.2, 9.6], [75.9, 281.2, 9.7], [69, 285.2, 9.9], [62.1, 289.2, 10], [55.1, 293.2, 10.1], [48.2, 297.2, 10.3], [41.3, 301.2, 10.4],
+      [34.3, 305.2, 10.6], [27.4, 309.2, 10.7], [20.5, 313.2, 10.9], [13.5, 317.2, 11], [6.6, 321.2, 11.1], [-0.3, 325.2, 11.3], [-7.3, 329.2, 11.4], [-14.2, 333.2, 11.6], [-21.1, 337.2, 11.7], [-28.1, 341.2, 11.9],
+      [-35, 345.2, 12], [-42.1, 348.9, 11.7], [-49.6, 351.8, 11.5], [-57.3, 354, 11.2], [-65.1, 355.4, 11], [-73.1, 356, 10.7], [-81.1, 355.8, 10.5], [-89, 354.7, 10.2], [-96.8, 353, 10], [-104.4, 350.4, 9.7],
+      [-111.7, 347.1, 9.5], [-118.6, 343.1, 9.2], [-125.1, 338.4, 8.9], [-131.1, 333.1, 8.7], [-136.5, 327.2, 8.4], [-141.3, 320.8, 8.2], [-145.5, 314, 8], [-149.5, 307, 7.8], [-153.5, 300.1, 7.7], [-157.5, 293.2, 7.6],
+      [-161.5, 286.2, 7.5], [-165.5, 279.3, 7.3], [-169.5, 272.4, 7.2], [-173.5, 265.4, 7.1], [-177.5, 258.5, 7], [-181.5, 251.6, 6.8], [-185.5, 244.7, 6.7], [-189.5, 237.7, 6.6], [-193.5, 230.8, 6.5], [-197.5, 223.9, 6.3],
+      [-201.5, 216.9, 6.2], [-205.5, 210, 6.1], [-209.5, 203.1, 6], [-213.5, 196.1, 5.8], [-217.5, 189.2, 5.7], [-221.5, 182.3, 5.6], [-225.5, 175.3, 5.4], [-229.5, 168.4, 5.3], [-233.5, 161.5, 5.2], [-237.5, 154.5, 5.1],
+      [-241.5, 147.6, 4.9], [-245.5, 140.7, 4.8], [-249.5, 133.7, 4.7], [-253.5, 126.8, 4.6], [-257.5, 119.9, 4.4], [-261.6, 113, 4.3], [-265.6, 106, 4.2], [-269.6, 99.1, 4.1], [-273.6, 92.2, 3.9], [-277.6, 85.2, 3.8],
+      [-281.6, 78.3, 3.7], [-285.6, 71.4, 3.6], [-289.6, 64.4, 3.4], [-293.6, 57.5, 3.3], [-297.6, 50.6, 3.2], [-301.6, 43.6, 3.1], [-305.2, 36.5, 2.8], [-306.9, 28.7, 2.6], [-306.3, 20.8, 2.3], [-303.3, 13.4, 2],
+      [-298.3, 7.2, 1.7], [-291.7, 2.7, 1.4], [-284.1, 0.3, 1.1], [-276.1, 0, 1], [-268.1, 0, 1], [-260.1, 0, 0.9], [-252.1, 0, 0.9], [-244.1, 0, 0.9], [-236.1, 0, 0.8], [-228.1, 0, 0.8],
+      [-220.1, 0, 0.8], [-212.1, 0, 0.8], [-204.1, 0, 0.7], [-196.1, 0, 0.7], [-188.1, 0, 0.7], [-180.1, 0, 0.6], [-172.1, 0, 0.6], [-164.1, 0, 0.6], [-156.1, 0, 0.6], [-148.1, 0, 0.5],
+      [-140.1, 0, 0.5], [-132.1, 0, 0.5], [-124.1, 0, 0.4], [-116.1, 0, 0.4], [-108.1, 0, 0.4], [-100, 0, 0.4], [-92, 0, 0.3], [-84, 0, 0.3], [-76, 0, 0.3], [-68, 0, 0.2],
+      [-60, 0, 0.2], [-52, 0, 0.2], [-44, 0, 0.2], [-36, 0, 0.1], [-28, 0, 0.1], [-20, 0, 0.1], [-12, 0, 0], [-4, 0, 0]
+    ]
+  },
+  space: {
+    name: "Galaxy Road", laps: 2, width: 15, bank: 0.9,
+    phys: { TOP: 48, BRAKE: 26, GRIP: 11.8, ENGINE: 13.2, MAX_STEER, WHEELBASE },
+    points: [
+      [0, 0, 0], [8, 0, 0], [16, 0, 0.1], [24, 0, 0.1], [32, 0, 0.2], [40, 0, 0.2], [48, 0, 0.3], [56, 0, 0.3], [64, 0, 0.4], [72, 0, 0.4],
+      [80, 0, 0.5], [88, 0, 0.5], [96, 0, 0.6], [104, 0, 0.6], [112, 0, 0.7], [120, 0, 0.7], [128, 0, 0.8], [136, 0, 0.8], [144, 0, 0.9], [152, 0, 0.9],
+      [160, 0, 1], [168, 0.2, 1.2], [176, 0.7, 1.4], [183.9, 1.8, 1.7], [191.8, 3.2, 1.9], [199.6, 5, 2.1], [207.3, 7.3, 2.3], [214.8, 10, 2.6], [222.2, 13, 2.8], [229.4, 16.5, 3],
+      [236.4, 20.3, 3.3], [243.2, 24.5, 3.5], [249.8, 29.1, 3.7], [256.1, 34, 3.9], [262.2, 39.2, 4.2], [267.9, 44.7, 4.4], [273.4, 50.6, 4.6], [278.5, 56.7, 4.9], [283.4, 63.1, 5.1], [287.8, 69.8, 5.3],
+      [291.9, 76.6, 5.6], [295.6, 83.7, 5.8], [299, 91, 6], [301.9, 98.4, 6.2], [304.5, 106, 6.5], [306.6, 113.7, 6.7], [308.3, 121.5, 6.9], [309.7, 129.4, 7.2], [310.5, 137.4, 7.4], [311, 145.3, 7.6],
+      [311, 153.3, 7.8], [310.6, 161.3, 8.1], [309.8, 169.3, 8.3], [308.6, 177.2, 8.5], [306.9, 185, 8.8], [304.9, 192.7, 9], [302.4, 200.3, 9.2], [299.5, 207.8, 9.5], [296.2, 215.1, 9.7], [292.5, 222.2, 9.9],
+      [288.6, 229.2, 10.1], [284.6, 236.1, 10.4], [280.6, 243, 10.6], [276.6, 249.9, 10.9], [272.6, 256.9, 11.1], [268.6, 263.8, 11.3], [264.6, 270.7, 11.6], [260.6, 277.7, 11.8], [256.6, 284.6, 12], [252.6, 291.5, 12.3],
+      [248.6, 298.5, 12.5], [244.6, 305.4, 12.8], [240.6, 312.3, 13], [236.6, 319.2, 13.2], [232.6, 326.2, 13.5], [228.6, 333.1, 13.7], [224.6, 340, 14], [220.6, 347, 14.2], [216.6, 353.9, 14.4], [212.6, 360.8, 14.7],
+      [208.6, 367.7, 14.9], [204.5, 374.6, 14.8], [200, 381.2, 14.6], [195.1, 387.5, 14.3], [189.7, 393.5, 14.1], [184, 399.1, 13.8], [177.9, 404.3, 13.6], [171.5, 409.1, 13.3], [164.8, 413.4, 13.1], [157.8, 417.3, 12.8],
+      [150.6, 420.7, 12.6], [143.1, 423.6, 12.3], [135.5, 426, 12], [127.7, 427.9, 11.8], [119.8, 429.3, 11.5], [111.9, 430.2, 11.3], [103.9, 430.5, 11], [95.9, 430.3, 10.8], [87.9, 429.5, 10.5], [80, 428.3, 10.3],
+      [72.2, 426.5, 10], [64.6, 424.2, 9.8], [57.1, 421.3, 9.5], [49.8, 418, 9.2], [42.8, 414.2, 9], [36, 410, 8.7], [29.5, 405.3, 8.5], [23.4, 400.2, 8.2], [17.6, 394.7, 8], [12.1, 388.8, 7.7],
+      [7.1, 382.6, 7.5], [2.5, 376, 7.2], [-1.6, 369.2, 7], [-5.6, 362.2, 6.8], [-9.6, 355.3, 6.5], [-13.6, 348.4, 6.3], [-17.6, 341.5, 6.1], [-21.6, 334.5, 5.9], [-25.6, 327.6, 5.7], [-29.6, 320.7, 5.5],
+      [-33.6, 313.7, 5.3], [-37.6, 306.8, 5.1], [-41.6, 299.9, 4.9], [-45.6, 293, 4.7], [-49.6, 286, 4.4], [-53.6, 279.1, 4.2], [-57.6, 272.2, 4], [-61.6, 265.2, 3.8], [-65.6, 258.3, 3.6], [-69.6, 251.4, 3.4],
+      [-73.6, 244.5, 3.2], [-77.6, 237.5, 3], [-81.6, 230.6, 2.8], [-85.6, 223.7, 2.6], [-89.6, 216.7, 2.3], [-93.6, 209.8, 2.1], [-97.6, 202.9, 1.9], [-101.6, 196, 1.7], [-105.6, 189, 1.5], [-109.6, 182.1, 1.3],
+      [-113.6, 175.2, 1.1], [-117.6, 168.2, 0.9], [-121.6, 161.3, 0.7], [-125.6, 154.4, 0.5], [-129.6, 147.5, 0.2], [-133.6, 140.5, 0], [-137.6, 133.6, -0.2], [-141.6, 126.7, -0.4], [-145.6, 119.7, -0.6], [-149.6, 112.8, -0.8],
+      [-153.6, 105.9, -1], [-157.6, 98.9, -1.2], [-161.6, 92, -1.4], [-165.6, 85.1, -1.6], [-169.6, 78.2, -1.9], [-173.6, 71.2, -2.1], [-177.6, 64.3, -2.3], [-181.6, 57.4, -2.5], [-185.6, 50.4, -2.7], [-189.6, 43.5, -2.9],
+      [-193.3, 36.4, -2.8], [-194.9, 28.6, -2.3], [-194.2, 20.7, -1.9], [-191.2, 13.3, -1.5], [-186.2, 7.1, -1.1], [-179.6, 2.6, -0.6], [-172, 0.3, -0.2], [-164, 0, 0], [-156, 0, 0], [-148, 0, 0],
+      [-140, 0, 0], [-132, 0, 0], [-124, 0, 0], [-116, 0, 0], [-108, 0, 0], [-100, 0, 0], [-92, 0, 0], [-84, 0, 0], [-76, 0, 0], [-68, 0, 0],
+      [-60, 0, 0], [-52, 0, 0], [-44, 0, 0], [-36, 0, 0], [-28, 0, 0], [-20, 0, 0], [-12, 0, 0], [-4, 0, 0]
     ]
   }
 };
@@ -59,6 +111,8 @@ function buildRacing(xs, zs, hs, halfW, N, ds, ks) {
   const avail = new Float64Array(N);
   for (let i = 0; i < N; i++) avail[i] = Math.max(1.5, halfW[i] - 1.9);
   const o = new Float64Array(N), rx = (i, off) => xs[i] + Math.cos(hs[i]) * off, rz = (i, off) => zs[i] - Math.sin(hs[i]) * off;
+  const kS = smooth(ks, 10);
+  for (let i = 0; i < N; i++) o[i] = clamp(kS[i] * 340, -avail[i], avail[i]);
   const span = 5, cands = [];
   for (let k = -10; k <= 10; k++) cands.push(k / 10);
   const score = (i, off) => {
@@ -118,11 +172,18 @@ function buildCourse(def) {
   let ks = new Float64Array(N);
   for (let i = 0; i < N; i++) { const a = (i + 1) % N, b = (i - 1 + N) % N; ks[i] = wrapAngle(hs[a] - hs[b]) / (2 * ds); }
   ks = smooth(ks, 2);
-  const halfW = new Float64Array(N), slope = new Float64Array(N);
+  const halfW = new Float64Array(N), slope = new Float64Array(N), bank = new Float64Array(N), gripBoost = new Float64Array(N);
+  const phys = def.phys;
   for (let i = 0; i < N; i++) {
     const tight = clamp((Math.abs(ks[i]) - 0.02) / 0.04, 0, 1);
     halfW[i] = def.width / 2 + tight * 0.9;
     slope[i] = (ys[(i + 1) % N] - ys[(i - 1 + N) % N]) / (2 * ds);
+    bank[i] = def.bank ? clamp(ks[i] * def.bank * 15, -0.32, 0.32) : 0;
+  }
+  const smBank = smooth(bank, 2);
+  for (let i = 0; i < N; i++) {
+    bank[i] = smBank[i];
+    gripBoost[i] = clamp(GRAV * Math.sin(bank[i]) / phys.GRIP, -0.3, 0.4);
   }
   const racing = buildRacing(xs, zs, hs, halfW, N, ds, ks);
   const wrapS = s => { s %= length; return s < 0 ? s + length : s; };
@@ -173,6 +234,9 @@ function buildCourse(def) {
     curvature: s => at(ks, s).v,
     heading: s => angleAt(hs, s),
     slope: s => at(slope, s).v,
+    bank: s => at(bank, s).v,
+    gripAt: s => phys.GRIP * (1 + at(gripBoost, s).v),
+    phys,
     racingOffset: s => at(racing.offsets, s).v,
     racingCurvature: s => at(racing.lk, s).v,
     racingHeading: s => angleAt(racing.lh, s),
@@ -183,7 +247,7 @@ function buildCourse(def) {
     pointAt,
     racingPoint,
     nearest,
-    samples: { xs, zs, ys, hs, ks, halfW, slope, offsets: racing.offsets, lx: racing.lx, lz: racing.lz, lh: racing.lh, lk: racing.lk }
+    samples: { xs, zs, ys, hs, ks, halfW, slope, bank, gripBoost, offsets: racing.offsets, lx: racing.lx, lz: racing.lz, lh: racing.lh, lk: racing.lk }
   };
   return course;
 }
@@ -204,35 +268,36 @@ export function racingOffset(track, s) { return getCourse(track).racingOffset(s)
 export function racingPoint(track, s) { return getCourse(track).racingPoint(s); }
 
 function buildItems(course, rand) {
-  const L = course.length, items = [], hw = course.width / 2;
-  let id = 0, s = 55 + rand() * 55;
+  const L = course.length, items = [], hw = course.width(0) / 2;
+  let id = 0, s = 70 + rand() * 45;
   while (s < L - 80) {
-    const n = 4 + Math.floor(rand() * 2), base = course.racingOffset(s);
+    const n = 2 + (rand() < 0.5 ? 1 : 0), base = course.racingOffset(s);
     for (let k = 0; k < n; k++) {
       const ss = s + k * 7;
       if (ss > L - 45) break;
-      const off = clamp(course.racingOffset(ss) * 0.75 + base * 0.25 + (rand() - 0.5) * 1.0, -(hw - 2.6), hw - 2.6);
+      const off = clamp(course.racingOffset(ss) * 0.85 + base * 0.15 + (rand() - 0.5) * 0.5, -(hw - 2.6), hw - 2.6);
       items.push({ id: id++, kind: "star", s: ss, offset: off, collectedLap: -1, gone: false });
     }
-    s += n * 7 + 48 + rand() * 55;
+    s += n * 7 + 140 + rand() * 64;
   }
-  let cs = 95 + rand() * 65;
+  let cs = 105 + rand() * 55;
   while (cs < L - 70) {
     const base = course.racingOffset(cs), dir = Math.abs(base) > 1.0 ? -Math.sign(base) : (rand() < 0.5 ? -1 : 1);
-    const off = clamp(Math.abs(base) > 1.0 ? base + dir * (7.2 + rand() * 1.4) : dir * (3.2 + rand() * 1.2), -(hw - 1.8), hw - 1.8);
+    const off = clamp(Math.abs(base) > 1.0 ? base + dir * (7.4 + rand() * 1.4) : dir * (3.4 + rand() * 1.2), -(hw - 1.8), hw - 1.8);
     items.push({ id: id++, kind: "cone", s: cs, offset: off, collectedLap: -1, gone: false });
-    if (rand() < 0.35) items.push({ id: id++, kind: "cone", s: cs + 4, offset: clamp(off + dir * 1.3, -(hw - 1.8), hw - 1.8), collectedLap: -1, gone: false });
-    cs += 72 + rand() * 65;
+    if (rand() < 0.3) items.push({ id: id++, kind: "cone", s: cs + 4, offset: clamp(off + dir * 1.3, -(hw - 1.8), hw - 1.8), collectedLap: -1, gone: false });
+    cs += 88 + rand() * 70;
   }
   items.sort((a, b) => a.s - b.s);
   return items;
 }
 
 export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
-  const course = getCourse(track), L = course.length, laps = course.laps, hw0 = course.width / 2;
+  const course = getCourse(track), phys = course.phys, L = course.length, laps = course.laps, hw0 = course.width / 2;
+  const { TOP, BRAKE, GRIP, ENGINE } = phys;
   const rand = rng((Math.floor(seed) >>> 0) * 2654435761 + 0x51ed27);
   const winLevel = clamp(Math.floor(wins) || 0, 0, 3);
-  const ease = [1, 1.02, 1.04, 1.058][winLevel];
+  const ease = [1, 1.022, 1.046, 1.086][winLevel];
   const items = buildItems(course, rand);
   const events = [];
 
@@ -298,7 +363,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
       let lim = TOP * r.pace * (r.finished ? 0.7 : 1) * (r.boost > 0 ? 1.12 : 1);
       for (let k = 0; k <= 96; k += 4) {
         const kk = Math.abs(course.racingCurvature(sNow + k));
-        const vl = Math.sqrt(GRIP * r.corner / Math.max(kk, 0.0009));
+        const vl = Math.sqrt(course.gripAt(sNow + k) * r.corner / Math.max(kk, 0.0009));
         const allow = Math.sqrt(vl * vl + 2 * BRAKE * 0.8 * Math.max(0, k - 2));
         if (allow < lim) lim = allow;
       }
@@ -398,6 +463,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     if (p.draft < 0.02) p.draft = 0;
 
     const boosting = p.boost > 0;
+    const bankNow = course.bank(p.s);
     const oldH = p.heading, ofx = Math.sin(oldH), ofz = Math.cos(oldH), orx = Math.cos(oldH), orz = -Math.sin(oldH);
     let fx = ofx, fz = ofz, rx = orx, rz = orz;
     let u = p.vx * fx + p.vz * fz, w = p.vx * rx + p.vz * rz;
@@ -415,7 +481,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
 
     const speedAbs = Math.max(Math.abs(u), 0.001);
     const lowYaw = MAX_STEER * Math.min(speedAbs, 26) / WHEELBASE;
-    const gripNow = GRIP * (off ? 0.42 : onKerb ? 0.86 : 1) * (boosting ? 0.94 : 1);
+    const gripNow = course.gripAt(p.s) * (off ? 0.42 : onKerb ? 0.86 : 1) * (boosting ? 0.94 : 1);
     const yawMax = gripNow * 1.28 / Math.max(speedAbs, 5);
     let yaw = p.steer * Math.min(lowYaw, yawMax) * (u >= 0 ? 1 : 0);
     const trackH = course.heading(p.s);
@@ -429,6 +495,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     u = vx0 * fx + vz0 * fz; w = vx0 * rx + vz0 * rz;
 
     const latGrip = gripNow;
+    if (bankNow !== 0) w += GRAV * Math.sin(bankNow) * dt;
     w *= 1 - Math.min(1, 2.2 * dt);
     const maxDv = latGrip * dt;
     w = Math.abs(w) <= maxDv ? 0 : w - Math.sign(w) * maxDv;
@@ -480,7 +547,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
       if (it.kind === "star") {
         if (it.collectedLap === p.lapsCompleted) continue;
         const d = wrapDelta(it.s - s, L);
-        if (d >= -Math.max(0.6, Math.abs(p.speed) * dt + 0.35) && d <= 0.6 && Math.abs(it.offset - offs) < 2.1) {
+        if (d >= -Math.max(0.6, Math.abs(p.speed) * dt + 0.35) && d <= 0.6 && Math.abs(it.offset - offs) < 2.6) {
           it.collectedLap = p.lapsCompleted;
           p.stars++;
           const before = p.fuel;
@@ -537,24 +604,26 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     let remaining = Number.isFinite(dt) ? Math.min(0.1, Math.max(0, dt)) : 0;
     acc += remaining;
     let guard = 0;
+    const dynamic = typeof input === "function";
     while (acc >= SUB - 1e-9 && !p.over && guard++ < 20) {
       acc -= SUB;
-      tick(SUB, input);
+      tick(SUB, dynamic ? input() : input);
     }
     if (acc < 0) acc = 0;
     return events;
   }
 
   const sim = {
-    track: TRACKS[track] ? track : "city", wins: winLevel, seed, laps, length: L, course, items,
+    track: TRACKS[track] ? track : "city", wins: winLevel, seed, laps, length: L, course, items, phys,
     player: p, p, rivals, cars: rivals,
     step, useTurbo, place: () => p.place, rank,
     get raceTime() { return raceTime; },
-    constants: { TOP, BRAKE, GRIP, ENGINE, MAX_STEER, WHEELBASE, STARS_PER_TURBO, COUNTDOWN, START_S, SUB }
+    constants: { ...phys, STARS_PER_TURBO, COUNTDOWN, START_S, SUB }
   };
   return sim;
 }
 
+export const rivalFade = back => { const t = clamp((back - 4.5) / 6.5, 0, 1); return t * t * (3 - 2 * t); };
 export const PHYS = { TOP, BRAKE, GRIP, ENGINE, MAX_STEER, WHEELBASE, STARS_PER_TURBO, COUNTDOWN, START_S, SUB };
 export { TRACKS, STARS_PER_TURBO, LAPS };
 const LAPS = TRACKS.city.laps;

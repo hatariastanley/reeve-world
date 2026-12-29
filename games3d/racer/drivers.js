@@ -1,6 +1,5 @@
 import { PHYS } from "./sim.js";
 
-const { TOP, BRAKE, GRIP, STARS_PER_TURBO } = PHYS;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapAngle = a => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
 
@@ -17,6 +16,8 @@ function rng(seed) {
 
 export function drivers(sim) {
   const course = sim.course, L = course.length, items = sim.items, rand = rng(((sim.seed | 0) >>> 0) * 2246822519 + 11);
+  const phys = sim.phys || PHYS, { TOP, BRAKE } = phys, STARS_PER_TURBO = PHYS.STARS_PER_TURBO;
+  const gripAt = s => course.gripAt ? course.gripAt(s) : phys.GRIP;
   const st = {
     brakeRL: false, brakeCL: false, brakeNB: false, brakeClumsy: false,
     wobble: 0, wobbleGoal: 0, wobbleT: 0, straightBrake: 0, straightBrakeCd: 2.5 + rand() * 3.5, phase: rand() * 6.28, lastT: 0
@@ -52,10 +53,10 @@ export function drivers(sim) {
     const hw = course.halfWidth(p.s);
     for (const r of sim.rivals) {
       const d = ahead(r.s, p.s);
-      if (d > 1.5 && d < range && Math.abs(r.offset - target) < 2.5) {
+      if (d > 1.5 && d < range && Math.abs(r.offset - target) < 1.9) {
         const dir = r.offset >= target ? -1 : 1;
-        const cand = r.offset + dir * 2.7;
-        target = clamp(Math.abs(cand) <= hw - 1.5 ? cand : r.offset - dir * 2.7, -(hw - 1.4), hw - 1.4);
+        const cand = r.offset + dir * 2.3;
+        target = clamp(Math.abs(cand) <= hw - 1.5 ? cand : r.offset - dir * 2.3, -(hw - 1.4), hw - 1.4);
       }
     }
     return target;
@@ -65,7 +66,7 @@ export function drivers(sim) {
     let lim = top;
     for (let k = 0; k <= look; k += 4) {
       const kk = Math.abs(curv(s + k));
-      const vc = Math.sqrt(GRIP * factor / Math.max(kk, 0.0009));
+      const vc = Math.sqrt(gripAt(s + k) * factor / Math.max(kk, 0.0009));
       const allow = Math.sqrt(vc * vc + 2 * BRAKE * 0.85 * Math.max(0, k - 3));
       if (allow < lim) lim = allow;
     }
@@ -82,8 +83,8 @@ export function drivers(sim) {
   function racingLine() {
     const p = sim.player;
     if (p.wait > 0 || p.over) return idleInput;
-    const look = clamp(6 + p.speed * 0.4, 8, 25), sA = p.s + look;
-    const steer = steerTo(p, sA, avoidRivals(p, avoidCones(p, course.racingOffset(sA), 30), 24), 2.3);
+    const look = clamp(4.5 + p.speed * 0.24, 6, 17), sA = p.s + look;
+    const steer = steerTo(p, sA, avoidRivals(p, avoidCones(p, course.racingOffset(sA), 24), 19), 2.6);
     const lim = speedLimit(p.s, rlCurv, 0.93, TOP * 0.99, 112);
     if (!st.brakeRL && p.speed > lim * 1.012) st.brakeRL = true;
     else if (st.brakeRL && p.speed < lim * 0.995) st.brakeRL = false;
@@ -94,8 +95,8 @@ export function drivers(sim) {
   function centreLine() {
     const p = sim.player;
     if (p.wait > 0 || p.over) return idleInput;
-    const look = clamp(6 + p.speed * 0.4, 8, 25), sA = p.s + look;
-    const steer = steerTo(p, sA, avoidRivals(p, avoidCones(p, 0, 30), 24), 2.3);
+    const look = clamp(4.5 + p.speed * 0.24, 6, 17), sA = p.s + look;
+    const steer = steerTo(p, sA, avoidRivals(p, avoidCones(p, 0, 24), 19), 2.6);
     const lim = speedLimit(p.s, cCurv, 0.93, TOP * 0.99, 112);
     if (!st.brakeCL && p.speed > lim * 1.012) st.brakeCL = true;
     else if (st.brakeCL && p.speed < lim * 0.995) st.brakeCL = false;
