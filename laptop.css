@@ -2,7 +2,6 @@
 .launch header,.bank,.game-time{display:flex;align-items:center;gap:12px}
 .launch header{margin-bottom:15px;flex-wrap:wrap}
 .launch h1{font-size:clamp(1.6rem,3vw,2.6rem);margin-right:auto;color:#fff}
-.launch h1:focus,.mini:focus{outline:none}
 .topics-link{border:none;background:none;font-weight:800;color:var(--mist);padding:10px 6px;font-size:.96rem}
 .topics-link:hover{text-decoration:underline;color:white}
 .launch .app-kinder{width:auto;gap:9px;border:1px solid var(--edge);border-radius:30px;padding:4px 14px 4px 5px;background:var(--panel)}

@@ -26,18 +26,36 @@ test("rivals start gently on a new circuit and speed up with wins", () => {
 });
 
 test("sliding into a bend loses more speed than braking for it", () => {
-  const {build, createSim, cornerSpeed} = RACE._test, T = RACE.TRACKS.space, segs = build(T);
-  const bend = segs.findIndex((s, i) => segs.slice(i, i + 12).every(x => x.curve / T.curve > 1));
-  assert.ok(bend > 0);
-  const lowest = brakes => {
-    const sim = createSim(T, segs), p = sim.p;
-    Object.assign(p, {wait:0, pos:bend * 200, speed:RACE._test.TOP});
-    let low = p.speed;
-    for (let i = 0; i < 60; i++) {
-      sim.step(1/60, {steer:0, brake:brakes && p.speed > cornerSpeed(T, sim.at(p.pos).curve)});
-      low = Math.min(low, p.speed);
-    }
-    return low;
+  const {build, createSim, cornerSpeed, TOP, SEG} = RACE._test;
+  const random = Math.random, WINDOW = 72;
+  const seeded = seed => {
+    let s = seed >>> 0;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   };
-  assert.ok(lowest(true) > lowest(false));
+  try {
+    for (const track of ["city", "desert", "space"]) {
+      const T = RACE.TRACKS[track];
+      for (const seed of [1, 2, 3, 4, 6]) {
+        Math.random = seeded(seed);
+        const segs = build(T);
+        segs.forEach(s => { s.items = []; });
+        const bend = segs.findIndex((s, i) => segs.slice(i, i + WINDOW).every(x => x.curve / T.curve > 1));
+        assert.ok(bend > 0, `${track} seed ${seed} has a long bend`);
+        const lowest = brakes => {
+          const sim = createSim(T, segs), p = sim.p;
+          sim.cars.length = 0;
+          Object.assign(p, {wait:0, pos:bend * SEG, speed:TOP});
+          let low = p.speed;
+          for (let i = 0; i < 60; i++) {
+            sim.step(1/60, {steer:0, brake:brakes && p.speed > cornerSpeed(T, sim.at(p.pos).curve)});
+            low = Math.min(low, p.speed);
+          }
+          return low;
+        };
+        assert.ok(lowest(true) > lowest(false), `${track} seed ${seed}`);
+      }
+    }
+  } finally {
+    Math.random = random;
+  }
 });

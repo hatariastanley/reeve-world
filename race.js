@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const SEG = 200, DRAW = 100, CAM = 1000, DEPTH = .84, ROAD = 2000, TOP = 13200, LENGTH = 2700;
+const SEG = 200, DRAW = 100, CAM = 1000, DEPTH = .84, ROAD = 2000, TOP = 13200, LENGTH = 2700, BRAKE_DECEL = TOP * .8;
 const TRACKS = {
   city: {
     name: "Neon City", emoji: "🌃", blurb: "Night streets, neon glow and tight bends.",
@@ -44,6 +44,7 @@ const GOALS = [
 const MEDALS = { gold: 3, silver: 2, bronze: 1 };
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ordinal = n => ["1st", "2nd", "3rd", "4th", "5th", "6th"][n - 1] || `${n}th`;
+const medalFor = place => place === 1 ? "gold" : place === 2 ? "silver" : place === 3 ? "bronze" : null;
 const betterMedal = (a, b) => (MEDALS[b] || 0) > (MEDALS[a] || 0) ? b : a || null;
 
 function recordOf(records, track) {
@@ -150,7 +151,7 @@ function cornerSpeed(T, curve) { return TOP * clamp(1 - .048 * Math.abs(curve / 
 function createSim(T, segs, wins = 3) {
   const ease = [.93, .945, .96][wins] || .97;
   const at = z => segs[clamp(Math.floor(z / SEG), 0, segs.length - 1)];
-  const brakeDecel = TOP * 1.85, accel = TOP * .54;
+  const accel = TOP * .54;
   const cars = RIVALS.map((r, i) => ({ ...r, pace: r.pace * ease * (T.pace || 1), corner: r.corner * ease, z: r.start * SEG, x: r.x, speed: 0, boost: 0, boostCd: 0, delay: .08 + i * .04 }));
   const p = { pos: 0, x: 0, speed: 0, steer: 0, tilt: 0, slide: false, offroad: false, boost: 0, fuel: 0, stars: 0, turboUses: 0, conesHit: 0, offroadTime: 0, topSpeed: 0, passes: 0, time: 0, wait: 3, over: false, slip: 0, cleanLine: 0, bump: 0, lastPlace: 6, place: 6 };
   const place = () => 1 + cars.filter(c => c.z > p.pos).length;
@@ -183,12 +184,12 @@ function createSim(T, segs, wins = 3) {
     let lim = TOP * c.pace * (c.boost > 0 ? 1.09 : 1);
     for (let k = 0; k <= 60; k += 3) {
       const s = at(c.z + k * SEG), vl = cornerSpeed(T, s.curve) * c.corner, dist = Math.max(0, k * SEG - SEG * .5);
-      lim = Math.min(lim, Math.sqrt(vl * vl + 2 * brakeDecel * dist));
+      lim = Math.min(lim, Math.sqrt(vl * vl + 2 * BRAKE_DECEL * dist));
     }
     const rb = gap > 0 ? 1 - .3 * clamp((gap / SEG - 12 - 8 * cars.indexOf(c)) / 130, 0, 1) : gap < -55 * SEG ? 1.02 : 1;
     lim *= rb;
     if (c.speed < lim) c.speed = Math.min(lim, c.speed + accel * .9 * dt);
-    else c.speed = Math.max(lim, c.speed - brakeDecel * dt);
+    else c.speed = Math.max(lim, c.speed - BRAKE_DECEL * dt);
     const target = rivalLine(c);
     c.x += clamp(target - c.x, -2 * dt, 2 * dt);
     c.z = Math.min(LENGTH * SEG + 2000, c.z + c.speed * dt);
@@ -217,13 +218,13 @@ function createSim(T, segs, wins = 3) {
     const onLine = Math.abs(cNow) > .8 && Math.abs(p.x - sNow.line) < .22 && !p.slide;
     p.cleanLine = mix(p.cleanLine, onLine ? 1 : 0, Math.min(1, dt * 5));
     if (!p.slide && p.speed > vLim * 1.055) { p.slide = true; ev.push({ type: "slide" }); }
-    if (p.slide && p.speed <= vLim * (braking ? .93 : .60)) p.slide = false;
+    if (p.slide && p.speed <= vLim * (braking ? 1 : .60)) p.slide = false;
     const overRatio = Math.max(0, p.speed / vLim - 1);
     const topGoal = TOP * (p.boost > 0 ? 1.26 : 1) * (1 + .07 * p.slip + .05 * p.cleanLine);
     if (p.slide) {
-      if (braking) p.speed = Math.max(0, p.speed - brakeDecel * dt);
+      if (braking) p.speed = Math.max(0, p.speed - BRAKE_DECEL * dt);
       else p.speed = Math.max(vLim * .58, p.speed - TOP * 1.55 * Math.max(.25, overRatio) * dt);
-    } else if (braking) p.speed = Math.max(0, p.speed - brakeDecel * dt);
+    } else if (braking) p.speed = Math.max(0, p.speed - BRAKE_DECEL * dt);
     else if (p.speed < topGoal) p.speed = Math.min(topGoal, p.speed + accel * (p.boost > 0 ? 1.7 : 1) * (1 - .42 * p.speed / topGoal) * dt);
     else p.speed = Math.max(topGoal, p.speed - TOP * .5 * dt);
     const rate = p.speed / TOP;
@@ -909,7 +910,7 @@ function start(root, opts = {}) {
       const s = sim.at(p.pos + k * SEG), c = s.curve / T.curve;
       if (Math.abs(c) < 1.1) continue;
       const vl = cornerSpeed(T, s.curve), dist = k * SEG;
-      const brakeDist = Math.max(0, (p.speed * p.speed - vl * vl) / (2 * TOP * 1.85));
+      const brakeDist = Math.max(0, (p.speed * p.speed - vl * vl) / (2 * BRAKE_DECEL));
       if (p.speed > vl * 1.03 && dist < brakeDist + 30 * SEG) { needBrake = true; break; }
     }
     brakeBtn.classList.toggle("rw-hint", needBrake && !p.offroad && !p.slide);
@@ -979,7 +980,7 @@ function start(root, opts = {}) {
     cancelAnimationFrame(raf); raf = 0;
     audio.setPaused(true);
     const timeR = Math.round(p.time * 10) / 10;
-    const medal = place === 1 ? "gold" : place <= 3 ? "silver" : "bronze";
+    const medal = medalFor(place);
     const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit };
     const prev = recordOf(records, id);
     const goals = goalsFor(id, records, live);
@@ -1133,7 +1134,12 @@ function start(root, opts = {}) {
       g.fillStyle = "#fff"; g.fillText(txt, W / 2, H - 30); g.restore();
     }
     const place = sim.place(), posTxt = `${ordinal(place)} / 6`;
-    if (lastHud.pos !== posTxt) { el("pos").textContent = `🏁 ${posTxt}`; el("pos").dataset.medal = place === 1 ? "gold" : place <= 3 ? "silver" : "bronze"; lastHud.pos = posTxt; }
+    if (lastHud.pos !== posTxt) {
+      const medal = medalFor(place);
+      el("pos").textContent = `🏁 ${posTxt}`;
+      if (medal) el("pos").dataset.medal = medal; else delete el("pos").dataset.medal;
+      lastHud.pos = posTxt;
+    }
     const timeTxt = p.time.toFixed(1);
     if (lastHud.time !== timeTxt) { el("time").textContent = `⏱ ${timeTxt}`; lastHud.time = timeTxt; }
     const starTxt = String(p.stars);
@@ -1270,7 +1276,7 @@ function simulate(trackId, skill = 1) {
       let need = false;
       for (let k = 0; k <= 60; k += 3) {
         const s = sim.at(p.pos + k * SEG), vl = cornerSpeed(T, s.curve) * skill, dist = k * SEG;
-        if (p.speed > vl * 1.02 && dist < Math.max(0, (p.speed * p.speed - vl * vl) / (2 * TOP * 1.85)) + 20 * SEG) { need = true; break; }
+        if (p.speed > vl * 1.02 && dist < Math.max(0, (p.speed * p.speed - vl * vl) / (2 * BRAKE_DECEL)) + 20 * SEG) { need = true; break; }
       }
       brake = need;
       let target = clamp(sNow.line, -.8, .8);

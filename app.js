@@ -50,9 +50,10 @@ function sync() {
   for (const k of Object.keys(theirs)) {
     if (theirs[k] === seen[k]) continue;
     if (JSON.stringify(db[k]) === mine[k]) { replace(k, latest[k]); mine[k] = theirs[k]; }
-    else if (k === "hist") {
-      const key = h => `${h.at}:${h.id}`, before = new Set(JSON.parse(seen.hist || "[]").map(key)), now = new Set(latest.hist.map(key)), own = new Set(db.hist.map(key));
-      db.hist = [...db.hist.filter(h => !before.has(key(h)) || now.has(key(h))), ...latest.hist.filter(h => !before.has(key(h)) && !own.has(key(h)))].sort((a, b) => a.at - b.at);
+    else {
+      const base = typeof seen[k] === "string" ? JSON.parse(seen[k]) : undefined;
+      const merged = PROGRESS.merge(k, base, db[k], latest[k]);
+      if (merged !== db[k]) db[k] = merged;
     }
   }
   seen = theirs;
@@ -288,7 +289,7 @@ function startRace(track) {
     save();
     if (locked()) return;
     const place = ["1st", "2nd", "3rd", "4th", "5th", "6th"][r.place - 1];
-    show(`<article class="page end"><h1>${place} place · ${r.medal} medal</h1><p class="score">${r.time} seconds</p><p>${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit} cones hit</p><p>${r.newBest ? "<b>New best time!</b>" : `Your best time is ${r.record.best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${r.goals.filter(g=>r.newGoals.includes(g.id)).map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
+    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit} cones hit</p><p>${r.newBest ? "<b>New best time!</b>" : `Your best time is ${r.record.best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${r.goals.filter(g=>r.newGoals.includes(g.id)).map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
       <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
   } });
 }

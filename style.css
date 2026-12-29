@@ -9,6 +9,7 @@ h1,h2,h3{font-family:Bungee,Nunito,sans-serif;font-weight:400;line-height:1.15;m
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:4px solid var(--lime);outline-offset:3px}
+h1[tabindex="-1"]:focus-visible,h2[tabindex="-1"]:focus-visible,h3[tabindex="-1"]:focus-visible{outline:none}
 .kpop{--c:#ff7cc4}.beasts{--c:#7dff9b}.space{--c:#6db8ff}.games{--c:var(--cyan)}.movies{--c:#b69bff}.cars{--c:var(--orange)}.mystery{--c:var(--lime)}.history{--c:#e8b96a}.science{--c:#58e0ff}.fun{--c:#ff8f8f}.bible{--c:#ffd75e}.geo{--c:#62e6a7}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .logo{font-size:clamp(1.9rem,8vw,3.6rem);color:var(--lime);text-shadow:3px 3px 0 var(--pink)}

@@ -5,6 +5,7 @@ A small static website with true stories for curious kids. Each story ends with 
 - `stories.js`: the original stories and quizzes. In each question the first answer is the correct one. The app shuffles them.
 - `more-stories.js`: the newer Bible, history, science, K-pop, geography and made-up stories, plus `window.GEO` (country facts keyed by story id: ISO code, capital, famous place, continent). `app.js` uses `GEO` for flags, fact boxes, country cards and the capital city game.
 - `app.js`: picks stories, tracks reading time, runs the quiz and games, and keeps the reading log. `style.css`: all styling, including local `fonts/` (Bungee and Nunito).
+- `progress.js`: merges saved progress when two tabs change it at once.
 - `hideout.js`: Island Workshop, a 19-block challenge to connect four shores on a persistent 10×10 island. Existing island and buddy customizations are kept.
 - `race.js`: Turbo Racer (three canvas tracks, star pickup, turbo, Web Audio sound effects).
 - `escape.js`: Escape Rooms (three SVG puzzle rooms; `needs` gates puzzles so the sequence must be solved in order).
