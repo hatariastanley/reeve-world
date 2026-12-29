@@ -13,17 +13,41 @@ function readGlb(file) {
   assert.equal(buf.readUInt32LE(0), 0x46546c67, `${file} magic`);
   assert.equal(buf.readUInt32LE(4), 2, `${file} glTF version`);
   assert.equal(buf.readUInt32LE(8), buf.length, `${file} length`);
-  let off = 12, json = null, binLength = 0;
+  let off = 12, json = null, binStart = -1, binLength = 0;
   while (off < buf.length) {
     const len = buf.readUInt32LE(off), type = buf.readUInt32LE(off + 4);
     const data = buf.subarray(off + 8, off + 8 + len);
     if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(data));
-    else if (type === 0x004e4942) binLength = len;
+    else if (type === 0x004e4942) { binStart = off + 8; binLength = len; }
     off += 8 + len;
   }
   assert.ok(json, `${file} has a JSON chunk`);
-  assert.ok(binLength > 0, `${file} has a BIN chunk`);
-  return { buf, json };
+  assert.ok(binLength > 0 && binStart >= 0, `${file} has a BIN chunk`);
+  return { buf, json, binStart };
+}
+
+const COMP_SIZE = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+const COMPS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+function accessor(glb, index) {
+  const acc = glb.json.accessors[index], bv = glb.json.bufferViews[acc.bufferView];
+  const cs = COMP_SIZE[acc.componentType], comps = COMPS[acc.type];
+  const stride = bv.byteStride || cs * comps;
+  const base = glb.binStart + (bv.byteOffset || 0) + (acc.byteOffset || 0);
+  const dv = new DataView(glb.buf.buffer, glb.buf.byteOffset, glb.buf.byteLength);
+  const data = new Float64Array(acc.count * comps);
+  for (let i = 0; i < acc.count; i++) for (let k = 0; k < comps; k++) {
+    const o = base + i * stride + k * cs;
+    let v;
+    if (acc.componentType === 5126) v = dv.getFloat32(o, true);
+    else if (acc.componentType === 5125) v = dv.getUint32(o, true);
+    else if (acc.componentType === 5123) v = dv.getUint16(o, true);
+    else if (acc.componentType === 5121) v = dv.getUint8(o);
+    else if (acc.componentType === 5122) v = dv.getInt16(o, true);
+    else if (acc.componentType === 5120) v = dv.getInt8(o);
+    else throw new Error(`unsupported componentType ${acc.componentType}`);
+    data[i * comps + k] = v;
+  }
+  return { comps, data, count: acc.count };
 }
 
 function meshTris(json, name) {
@@ -42,6 +66,38 @@ function primAttr(json, meshName, attr) {
   const mesh = (json.meshes || []).find(m => m.name === meshName);
   assert.ok(mesh, `mesh ${meshName}`);
   return mesh.primitives.map(p => p.attributes[attr]);
+}
+
+function normalStats(glb, meshName) {
+  const mesh = glb.json.meshes.find(m => m.name === meshName);
+  const prim = mesh.primitives[0];
+  const pos = accessor(glb, prim.attributes.POSITION), nrm = accessor(glb, prim.attributes.NORMAL), ind = accessor(glb, prim.indices);
+  let bad = 0;
+  for (let i = 0; i < nrm.count; i++) {
+    const x = nrm.data[i * 3], y = nrm.data[i * 3 + 1], z = nrm.data[i * 3 + 2];
+    const l = Math.hypot(x, y, z);
+    if (!Number.isFinite(l) || Math.abs(l - 1) > 1e-3) bad++;
+  }
+  let dotSum = 0, cnt = 0, neg = 0;
+  for (let t = 0; t < ind.data.length; t += 3) {
+    const a = ind.data[t] * 3, b = ind.data[t + 1] * 3, c = ind.data[t + 2] * 3;
+    const ux = pos.data[b] - pos.data[a], uy = pos.data[b + 1] - pos.data[a + 1], uz = pos.data[b + 2] - pos.data[a + 2];
+    const vx = pos.data[c] - pos.data[a], vy = pos.data[c + 1] - pos.data[a + 1], vz = pos.data[c + 2] - pos.data[a + 2];
+    let fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    const fl = Math.hypot(fx, fy, fz);
+    if (fl < 1e-12) continue;
+    fx /= fl; fy /= fl; fz /= fl;
+    for (const id of [a, b, c]) {
+      const d = nrm.data[id] * fx + nrm.data[id + 1] * fy + nrm.data[id + 2] * fz;
+      dotSum += d; cnt++; if (d < 0) neg++;
+    }
+  }
+  return { bad, avgDot: dotSum / cnt, negFrac: neg / cnt };
+}
+
+function posBounds(json, name) {
+  const p = json.meshes.find(m => m.name === name).primitives[0];
+  return json.accessors[p.attributes.POSITION];
 }
 
 test("CarConcept car assets exist, stay under 3 MB total and contain no textures or materials", () => {
@@ -82,13 +138,67 @@ test("car LOD triangle budgets: player 45k-60k, rival 8k-14k, low 2k-4k", () => 
   }
 });
 
+test("wheels are project-made geometry: solid tyre, ten-spoke rim, disc and caliper within near/far limits", () => {
+  const pl = readGlb("car-player.glb"), lo = readGlb("car-low.glb");
+  const wh = meshTris(pl.json, "WheelHigh"), wl = meshTris(lo.json, "WheelLow");
+  assert.ok(wh <= 1600 && wh >= 900, `near wheel ${wh} tris`);
+  assert.ok(wl <= 300 && wl >= 150, `far wheel ${wl} tris`);
+  for (const [glb, name] of [[pl, "WheelHigh"], [lo, "WheelLow"]]) {
+    const b = posBounds(glb.json, name);
+    assert.ok(Math.abs(b.max[1] - 0.36) < 0.02 && Math.abs(b.min[1] + 0.36) < 0.02, `${name} radius in Y`);
+    assert.ok(Math.abs(b.max[2] - 0.36) < 0.02 && Math.abs(b.min[2] + 0.36) < 0.02, `${name} radius in Z`);
+    assert.ok(b.max[0] - b.min[0] > 0.25 && b.max[0] - b.min[0] < 0.34, `${name} width`);
+    const col = accessor(glb, glb.json.meshes.find(m => m.name === name).primitives[0].attributes.COLOR_0);
+    let dark = 0, bright = 0, red = 0;
+    for (let i = 0; i < col.count; i++) {
+      const r = col.data[i * 3], g = col.data[i * 3 + 1], b = col.data[i * 3 + 2];
+      if (Math.max(r, g, b) < 0.05) dark++;
+      if (r > 0.55 && g > 0.55 && b > 0.6) bright++;
+      if (r > 0.6 && g < 0.15 && b < 0.15) red++;
+    }
+    assert.ok(dark > 20, `${name} has dark tyre vertices`);
+    assert.ok(bright > 20, `${name} has bright rim vertices`);
+    assert.ok(red > 0, `${name} has a red brake caliper`);
+    const ns = normalStats(glb, name);
+    assert.equal(ns.bad, 0, `${name} normals are unit length`);
+    assert.ok(ns.avgDot > 0.85, `${name} normals agree with faces (${ns.avgDot.toFixed(3)})`);
+  }
+});
+
+test("body normals are recomputed cleanly for every LOD", () => {
+  for (const [file, threshold] of [["car-player.glb", 0.9], ["car-rival.glb", 0.8], ["car-low.glb", 0.65]]) {
+    const glb = readGlb(file);
+    for (const mesh of ["Body", "Glass", "Head", "Tail"]) {
+      const ns = normalStats(glb, mesh);
+      assert.equal(ns.bad, 0, `${file} ${mesh} normals are unit length`);
+      assert.ok(ns.avgDot > threshold, `${file} ${mesh} normals agree with faces (${ns.avgDot.toFixed(3)} > ${threshold})`);
+    }
+  }
+});
+
+test("rear has a full-width light bar, blank plate recess, diffuser and twin exhausts", () => {
+  const pl = readGlb("car-player.glb");
+  const body = posBounds(pl.json, "Body"), tail = posBounds(pl.json, "Tail");
+  assert.ok(tail.max[0] - tail.min[0] > 1.5, `light bar spans the rear (${(tail.max[0] - tail.min[0]).toFixed(2)} m)`);
+  assert.ok(tail.max[1] < 1.0 && tail.min[1] > 0.85, "light bar sits under the rear glass");
+  assert.ok(tail.min[2] < -1.6 && tail.max[2] < 0, "light bar faces rear -Z");
+  assert.ok(body.min[2] < -2.04, `diffuser, plate recess and exhausts extend behind the bumper (${body.min[2]})`);
+  const tailCol = accessor(pl, pl.json.meshes.find(m => m.name === "Tail").primitives[0].attributes.COLOR_0);
+  for (let i = 0; i < tailCol.count; i++) assert.ok(tailCol.data[i * 3] > 1.5 && tailCol.data[i * 3 + 1] < 0.25, "light bar is bright red");
+  const bodyCol = accessor(pl, pl.json.meshes.find(m => m.name === "Body").primitives[0].attributes.COLOR_0);
+  let dark = 0, steel = 0;
+  for (let i = 0; i < bodyCol.count; i++) {
+    const r = bodyCol.data[i * 3], g = bodyCol.data[i * 3 + 1], b = bodyCol.data[i * 3 + 2];
+    if (Math.max(r, g, b) < 0.12) dark++;
+    if (r > 0.3 && r < 0.65 && g > 0.3 && g < 0.65 && b > 0.35 && b < 0.7) steel++;
+  }
+  assert.ok(dark > 100, "bezel, plate frame and diffuser have dark trim vertices");
+  assert.ok(steel > 20, "twin exhausts have steel vertices");
+});
+
 test("car model is oriented with headlights at +Z, taillights at -Z and wheels centred on the ground line", () => {
   const pl = readGlb("car-player.glb").json;
-  const bounds = name => {
-    const p = pl.meshes.find(m => m.name === name).primitives[0];
-    return pl.accessors[p.attributes.POSITION];
-  };
-  const body = bounds("Body"), head = bounds("Head"), tail = bounds("Tail"), wheel = bounds("WheelHigh"), glass = bounds("Glass");
+  const body = posBounds(pl, "Body"), head = posBounds(pl, "Head"), tail = posBounds(pl, "Tail"), wheel = posBounds(pl, "WheelHigh"), glass = posBounds(pl, "Glass");
   assert.ok(body.min[0] < -0.9 && body.max[0] > 0.9, "body is wide");
   assert.ok(body.min[1] > 0 && body.max[1] > 1.0 && body.max[1] < 1.3, "body sits above the road at car height");
   assert.ok(body.min[2] < -1.9 && body.max[2] > 2.2, "body spans front to rear");
@@ -112,7 +222,9 @@ test("credits.html and ASSETS.md attribute the Car Concept model under CC BY 4.0
   assert.match(assets, /Car Concept/);
   assert.match(assets, /Eric Chadwick/);
   assert.match(assets, /CC BY 4\.0/);
-  assert.match(assets, /assets\/car-player\.glb|car-player\.glb/);
+  assert.match(assets, /car-player\.glb/);
+  assert.match(assets, /Wheels are modelled for this project/i);
+  assert.match(assets, /light bar/i);
 });
 
 test("car.js loads the three GLBs by relative URL, keeps the procedural fallback and disposes its resources", () => {
