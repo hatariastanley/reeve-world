@@ -2309,7 +2309,7 @@ function missionMap() {
       const cur = i === state.level, got = i <= state.best;
       return `<li><button data-m="practice" data-level="${i}" class="mq-stop${cur ? " cur" : ""}${got ? " got" : ""}" title="Mission ${i + 1}: ${esc(l.name)}"><span class="mq-stop-num">${i + 1}</span><span class="mq-stop-emoji" aria-hidden="true">${l.emoji}</span><span class="mq-stop-name">${esc(l.name)}</span>${cur ? `<span class="mq-stop-flag">You are here</span>` : got ? `<span class="mq-stop-flag">Reached</span>` : ""}</button></li>`;
     }).join("");
-    return `<article class="mq-unit"><h3>${esc(unit.name)}</h3><p class="mq-unit-sub">${esc(unit.blurb)}</p><ol class="mq-stops">${stops}</ol></article>`;
+    return `<article class="mq-unit-card"><h3>${esc(unit.name)}</h3><p class="mq-unit-sub">${esc(unit.blurb)}</p><ol class="mq-stops">${stops}</ol></article>`;
   }).join("");
 }
 function badges() {
@@ -2332,18 +2332,22 @@ function menu() {
   const pct = state.answered ? Math.round(state.correct / state.answered * 100) : 0;
   render(`<div class="mq mq-menu">
     <div class="mq-top"><button class="mq-btn mq-btn-ghost mq-btn-small" data-do="exit">◀ Home</button><button class="mq-btn mq-btn-ghost mq-btn-small" data-m="sound" aria-pressed="${state.sound}">${state.sound ? "🔊 Sound on" : "🔇 Sound off"}</button></div>
-    <header class="mq-hero">
-      <div class="mq-stamp" aria-hidden="true"><span class="mq-stamp-kicker">Mission</span><b>${state.level + 1}</b><span class="mq-stamp-emoji">${lvl.emoji}</span></div>
-      <div class="mq-hero-body">
-        <h1 class="mq-title">Math Quest</h1>
-        <p class="mq-sub">Real-world math missions for grade 2. Get 3 right in a row to climb. Miss one? Try again with a clue.</p>
-        <div class="mq-current"><p class="mq-current-label">Current mission</p><h2 class="mq-current-name">${esc(lvl.name)}</h2><p class="mq-current-blurb">${esc(lvl.blurb)}</p></div>
-        <div class="mq-stats"><span>⭐ <b>${state.stars}</b> stars</span><span>👑 Best: <b>${state.best + 1}</b></span><span>🔥 Best streak: <b>${state.bestStreak}</b></span><span>🎯 <b>${pct}%</b> first try</span></div>
-        <div class="mq-actions"><button class="mq-btn mq-btn-big" data-m="play">Play a round (${ROUND} questions)</button></div>
+    <div class="mq-menu-grid">
+      <div class="mq-menu-side">
+        <header class="mq-hero">
+          <div class="mq-stamp" aria-hidden="true"><span class="mq-stamp-kicker">Mission</span><b>${state.level + 1}</b><span class="mq-stamp-emoji">${lvl.emoji}</span></div>
+          <div class="mq-hero-body">
+            <h1 class="mq-title">Math Quest</h1>
+            <p class="mq-sub">Real-world math missions for grade 2. Get 3 right in a row to climb. Miss one? Try again with a clue.</p>
+            <div class="mq-current"><p class="mq-current-label">Current mission</p><h2 class="mq-current-name">${esc(lvl.name)}</h2><p class="mq-current-blurb">${esc(lvl.blurb)}</p></div>
+            <div class="mq-stats"><span>⭐ <b>${state.stars}</b> stars</span><span>👑 Best: <b>${state.best + 1}</b></span><span>🔥 Best streak: <b>${state.bestStreak}</b></span><span>🎯 <b>${pct}%</b> first try</span></div>
+            <div class="mq-actions"><button class="mq-btn mq-btn-big" data-m="play">Play a round (${ROUND} questions)</button></div>
+          </div>
+        </header>
+        <section class="mq-stickers-section"><h2>Stickers: ${state.badges.length} of ${BADGES.length}</h2><p class="mq-sub">Earn stars, streaks and missions to fill your sticker sheet.</p><ul class="mq-stickers">${badges()}</ul></section>
       </div>
-    </header>
-    <section class="mq-map-section"><h2>Mission map</h2><p class="mq-sub">Pick any mission to practice without moving your place on the map.</p><div class="mq-units">${missionMap()}</div></section>
-    <section class="mq-stickers-section"><h2>Stickers: ${state.badges.length} of ${BADGES.length}</h2><p class="mq-sub">Earn stars, streaks and missions to fill your sticker sheet.</p><ul class="mq-stickers">${badges()}</ul></section>
+      <section class="mq-map-section"><h2>Mission map</h2><p class="mq-sub">Pick any mission to practice without moving your place on the map.</p><div class="mq-units">${missionMap()}</div></section>
+    </div>
     <footer class="mq-footer"><button class="mq-btn" data-m="play">Start a round</button><button class="mq-btn mq-btn-ghost" data-do="exit">Home</button></footer>
   </div>`);
 }
@@ -2360,19 +2364,23 @@ function unitHTML(q) {
   return `<span class="mq-unit">${esc(q.unit)}</span>`;
 }
 function questionHTML(q) {
-  const answerArea = q.answerType === "number"
-    ? `<div class="mq-answer-box" id="mq-ans" tabindex="-1" aria-live="polite" aria-label="Your answer"><span class="mq-blank">?</span></div>
-       <p class="mq-answer-hint">Use the keypad or type your answer.</p>
-       <div class="mq-keys">${keypad()}</div>`
-    : `<div class="mq-options" role="group" aria-label="Choose your answer">${q.options.map(o => `<button class="mq-option" data-m="choice" data-v="${esc(o.value)}">${esc(o.label)}</button>`).join("")}</div>`;
   return `<article class="mq-card" data-skill="${esc(q.skill)}">
     <header class="mq-card-head"><span class="mq-skill-tag">${esc(q.skillName)}</span><span class="mq-context">${q.icon} ${esc(q.context)}</span></header>
-    <p class="mq-story">${esc(q.story)}</p>
-    <h1 class="mq-ask" id="mq-q" tabindex="-1">${esc(q.ask)}</h1>
-    ${renderVisual(q.visual)}
-    <div class="mq-answer">${answerArea}</div>
+    <div class="mq-qbody">
+      <p class="mq-story">${esc(q.story)}</p>
+      <h1 class="mq-ask" id="mq-q" tabindex="-1">${esc(q.ask)}</h1>
+      ${renderVisual(q.visual)}
+    </div>
     <div class="mq-tools"><button class="mq-btn mq-btn-ghost mq-btn-small" data-m="hint">💡 Hint</button><button class="mq-btn mq-btn-ghost mq-btn-small" data-do="exit">✕ Quit round</button></div>
   </article>`;
+}
+function answerHTML(q) {
+  if (q.answerType === "number") {
+    return `<div class="mq-answer-box" id="mq-ans" tabindex="-1" aria-live="polite" aria-label="Your answer"><span class="mq-blank">?</span></div>
+       <p class="mq-answer-hint">Use the keypad or type your answer.</p>
+       <div class="mq-keys">${keypad()}</div>`;
+  }
+  return `<div class="mq-options" role="group" aria-label="Choose your answer">${q.options.map(o => `<button class="mq-option" data-m="choice" data-v="${esc(o.value)}">${esc(o.label)}</button>`).join("")}</div>`;
 }
 function paintAnswer() {
   const box = el("ans");
@@ -2401,7 +2409,9 @@ function paintQuestion() {
   el("streak").textContent = round.streak >= 2 ? `🔥 ${round.streak} in a row` : "";
   el("bar").innerHTML = Array.from({ length: ROUND }, (_, i) => `<i class="${i < round.n ? "on" : i === round.n ? "now" : ""}"></i>`).join("");
   el("card").innerHTML = questionHTML(q);
+  el("answer").innerHTML = answerHTML(q);
   el("note").innerHTML = "";
+  el("console")?.classList.remove("mq-has-note");
   paintControls();
   paintAnswer();
   const h = el("q");
@@ -2411,10 +2421,15 @@ function roundStart(practice) {
   round = { practice, n: 0, right: 0, fixed: 0, missed: 0, streak: 0, sinceUp: 0, best: 0, start: state.level, earned: 0, q: null, typed: "", phase: "answer", hinted: false, recentTemplates: [], recentKeys: [], skillsSeen: [], missedSkills: [], lastWrong: null };
   render(`<div class="mq mq-round">
     <div class="mq-top"><button class="mq-btn mq-btn-ghost mq-btn-small" data-m="home" aria-label="Back to Math Quest">◀ Math</button><span id="mq-level" class="mq-pill"></span><span id="mq-streak" class="mq-streak" aria-live="polite"></span></div>
-    <div class="mq-bar" id="mq-bar" role="img" aria-label="Round progress"></div>
-    <p class="mq-name" id="mq-name"></p>
-    <div id="mq-card"></div>
-    <div id="mq-note" aria-live="polite"></div>
+    <div class="mq-progress"><div class="mq-bar" id="mq-bar" role="img" aria-label="Round progress"></div><p class="mq-name" id="mq-name"></p></div>
+    <div class="mq-desk">
+      <div id="mq-card"></div>
+      <aside class="mq-console" id="mq-console" aria-label="Answer and feedback">
+        <p class="mq-console-label">Your answer</p>
+        <div id="mq-note" aria-live="polite"></div>
+        <div id="mq-answer"></div>
+      </aside>
+    </div>
   </div>`);
   nextQuestion();
 }
@@ -2528,6 +2543,7 @@ function check() {
   el("streak").textContent = round.streak >= 2 ? `🔥 ${round.streak} in a row` : "";
   el("bar").innerHTML = Array.from({ length: ROUND }, (_, i) => `<i class="${i <= round.n ? "on" : ""}"></i>`).join("");
   el("note").innerHTML = note;
+  el("console")?.classList.add("mq-has-note");
   paintControls();
   paintAnswer();
   saveFn();
@@ -2535,6 +2551,7 @@ function check() {
 }
 function retry() {
   if (!round || round.phase !== "retry") return;
+  el("console")?.classList.remove("mq-has-note");
   el("note").innerHTML = `<div class="mq-note mq-note-hint"><p>💡 <b>${esc(round.q.hint)}</b></p></div>`;
   if (round.q.answerType === "number") {
     const box = el("ans"); if (box) box.focus({ preventScroll: true });
@@ -2548,6 +2565,7 @@ function showSolution() {
   round.missed++; round.phase = "done";
   const feedback = diagnose(q, round.typed || round.lastWrong);
   el("note").innerHTML = noteHTML("Here is the full solution.", `<p>${esc(feedback)}</p><p><b>Answer: ${esc(fmtAnswer(q))}</b></p>${stepsHTML(q)}`, "", `<button class="mq-btn" data-m="next">${round.n === ROUND - 1 ? "See my score" : "Next question"}</button>`, "mq-note-bad");
+  el("console")?.classList.add("mq-has-note");
   paintControls();
   saveFn();
   focusNote();

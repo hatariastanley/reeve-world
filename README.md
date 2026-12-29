@@ -5,7 +5,7 @@ A small static website with true stories for curious kids. Each story ends with 
 - `stories.js`: the original stories and quizzes. In each question the first answer is the correct one. The app shuffles them.
 - `more-stories.js`: the newer Bible, history, science, K-pop, geography and made-up stories, plus `window.GEO` (country facts keyed by story id: ISO code, capital, famous place, continent). `app.js` uses `GEO` for flags, fact boxes, country cards and the capital city game.
 - `app.js`: picks stories, tracks reading time, runs the quiz and games, and keeps the reading log. `style.css`: all styling, including local `fonts/` (Bungee and Nunito).
-- `hideout.js` and `icons/hideout.svg`: Reeve's Hideout, a persistent 10×10 island and a named SVG buddy with unlockable colors, hats, gear, charms and story bricks.
+- `hideout.js`: Island Workshop, a 19-block challenge to connect four shores on a persistent 10×10 island. Existing island and buddy customizations are kept.
 - `race.js`: Turbo Racer (three canvas tracks, star pickup, turbo, Web Audio sound effects).
 - `escape.js`: Escape Rooms (three SVG puzzle rooms; `needs` gates puzzles so the sequence must be solved in order).
 - `explore/`: Little Explorers, a separate kindergarten area (`index.html`, `content.js`, `voice.js`, `play.js`, `play.css`) with 100 phonics/reading lessons across six topics and two local profiles (Fox and Whale). Spoken prompts use local MP3 clips with browser speech synthesis as a fallback; progress is stored in `twins-<profile>`.
@@ -16,6 +16,16 @@ Reading history, likes, race times, stickers and hideout progress are saved only
 No CDN, external scripts or secrets: everything is served from this folder, with tight Content-Security-Policy and `no-referrer` meta tags. `favicon.ico` and `icon.svg` are local icons. `.nojekyll` tells GitHub Pages to publish the folder as-is.
 
 To run it locally: `python3 -m http.server` and open http://localhost:8000.
+
+## Laptop play and time limits
+
+`laptop.css` puts the reader beside its picture, the answer pad beside the math problem, and learning and games side by side on the home screen. Long story lists and recommendations still scroll. Use arrow keys for story pages and number keys for quiz answers.
+
+Finish a story at reading pace or listen to it, then complete the quiz, to bank **10 minutes** by default. Grown-ups can choose 5, 10, 15, 20 or 30 minutes for future awards or turn the limit off without spending the balance. Each title pays once per local calendar day. Unused time carries over in `reeves-world:play-time` on this browser. Existing same-day reading access migrates once to a single 10-minute allowance. This is a local family routine, not tamper-proof parental control.
+
+Turbo Racer, Coast Rescue, Escape Rooms, Island Workshop and World Tour share the clock. It stops on pause, loss of focus, game results and menus. Press P to pause. Non-racing games also pause after 90 seconds without input. Warnings appear at one minute and 15 seconds. Reading, Math Quest, Science Lab and both Little Explorers profiles stay free.
+
+Steer with arrows or drag across the road, brake with Down and use Space for turbo. Each circuit saves seven goals and a personal best. In Coast Rescue, click an adjacent square or use arrows, H for a hint, U for undo and M for sound. Try to earn three stars by bringing everyone back with the least fuel. Escape Rooms save solved clues between visits.
 
 ## Family activities
 
