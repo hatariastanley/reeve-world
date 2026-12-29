@@ -54,6 +54,18 @@ test("rescue best fuel and stars keep the best per index", () => {
   assert.deepEqual(PROGRESS.merge("rescues", [], [17], [16, 22]), [16, 22]);
 });
 
+test("3D rescue best fuel keeps the lowest per mission and tolerates gaps", () => {
+  const ours = [null, 24.2];
+  const merged = PROGRESS.merge("rescue3d", [], ours, [16.4, null, 22.1]);
+  assert.equal(merged, ours);
+  assert.deepEqual(merged, [16.4, 24.2, 22.1]);
+  const gapped = PROGRESS.merge("rescue3d", [], [], [null, 25]);
+  assert.equal(gapped.length, 2);
+  assert.equal(gapped[0], undefined);
+  assert.equal(gapped[1], 25);
+  assert.equal(JSON.stringify(gapped), "[null,25]");
+});
+
 test("same room changed in both tabs unions solved clues and keeps more hints", () => {
   const base = { pyramid: { hints: 0, solved: ["torch"] } };
   const ours = { pyramid: { hints: 1, solved: ["torch", "wall"] } };

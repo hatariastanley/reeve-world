@@ -97,6 +97,7 @@ function merge(k, base, ours, theirs) {
   if (k === "escaped") return mergeEscaped(base, ours, theirs);
   if (k === "rescues") return mergeBest(ours, theirs, Math.min);
   if (k === "rescueStars") return mergeBest(ours, theirs, Math.max);
+  if (k === "rescue3d") return mergeBest(ours, theirs, Math.min);
   if (k === "likes" || k === "hideout") return ours;
   if (isObj(ours) || isObj(theirs) || isObj(base)) return mergeObject(base, ours, theirs, k === "races" ? mergeRace : k === "rooms" ? mergeRoom : null);
   return ours;

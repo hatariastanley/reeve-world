@@ -22,6 +22,8 @@ To run it locally: `python3 -m http.server` and open http://localhost:8000.
 
 `games3d/loader.js` is a classic script that exposes `window.GAMES3D`. It loads `games3d/racer/main.js` or `games3d/rescue/main.js` on demand and falls back to the 2D game if WebGL2 is missing, loading fails or takes longer than 25 seconds. Nothing under `games3d/` is requested until a game opens.
 
+Coast Rescue 3D builds its water, islands, harbour, boat, swimmers, buoys, weather and sound in code, with no downloaded art or audio; `games3d/rescue/ASSETS.md` lists every source and licence. Plan a course on the chart or set sail and steer freely. On the water, hold or drag on the sea to steer toward that spot and release to coast; glide in slowly to pick up a swimmer. Arrows or WASD steer and throttle, C opens the chart to replan mid-mission, H adds gold hint buoys, U undoes a leg while planning, R restarts, 1–4 switches missions, M toggles sound and Enter or Space sets sail. The numbered buoys and compass lead to the next waypoint, and the compass advances once a buoy is reached. Fuel burns 1 per calm square and 3 in rough water; three stars allow 1 unit of steering slack over the best plan. Running dry calls a friendly tug that refills the tank, caps the run at one star and does not save a best fuel. Best 3D fuel is saved per mission in `rescue3d` (lowest wins when tabs merge) and stars share `rescueStars`.
+
 `games3d/vendor/three.min.js` is one minified ES module built from `three@0.188.0` with `GLTFLoader`, `mergeGeometries`, `mergeVertices`, `Sky` and `RoomEnvironment`. Its MIT licence is in `games3d/vendor/THREE-LICENSE.txt`. Rebuild it outside the repository with:
 
 ```sh
