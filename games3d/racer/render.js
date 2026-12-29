@@ -1,7 +1,7 @@
 import * as THREE from "../vendor/three.min.js";
 import { mergeGeometries } from "../vendor/three.min.js";
 import { makeTextures } from "./textures.js";
-import { buildCar } from "./car.js";
+import { buildCar, buildNumberMesh } from "./car.js";
 import { PHYS } from "./sim.js";
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -690,7 +690,7 @@ export function createRenderer(canvas, sim, opts = {}) {
 
   /* ---------- cars ---------- */
   const carGeo = buildCar();
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0c1222, metalness: 0.9, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.8 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0c1222, metalness: 0.9, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.8, side: THREE.DoubleSide });
   const headMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.36, envMapIntensity: 0.9 });
   const shadowMat = new THREE.MeshBasicMaterial({ map: T.shadow, transparent: true, opacity: 0.82, depthWrite: false, color: 0xffffff, fog: false });
@@ -705,7 +705,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     for (const sx of [-1, 1]) {
       const c = new THREE.ConeGeometry(2.1, 12, 12, 1, true);
       c.rotateX(Math.PI / 2 + 0.06);
-      c.translate(sx * 0.52, 0.48, 2.15 + 6.0);
+      c.translate(sx * 0.56, 0.64, 2.2 + 6.0);
       if (c.attributes.uv) c.deleteAttribute("uv");
       parts.push(c);
     }
@@ -716,7 +716,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     for (const sx of [-1, 1]) {
       const c = new THREE.ConeGeometry(0.11, 1.0, 8, 1, true);
       c.rotateX(-Math.PI / 2);
-      c.translate(sx * 0.47, 0.32, -2.75);
+      c.translate(sx * 0.42, 0.3, -2.4);
       if (c.attributes.uv) c.deleteAttribute("uv");
       parts.push(c);
     }
@@ -728,12 +728,14 @@ export function createRenderer(canvas, sim, opts = {}) {
   const carDefs = [{ paint, player: true }, ...sim.rivals.map(r => ({ paint: r.paint, player: false, rival: r }))];
   for (const def of carDefs) {
     const group = new THREE.Group();
-    const pMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(def.paint), vertexColors: true, metalness: 0.52, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 2.6 });
-    const body = new THREE.Mesh(carGeo.bodyGeo, pMat); body.castShadow = true; group.add(body);
-    const glass = new THREE.Mesh(carGeo.glassGeo, glassMat); group.add(glass);
-    const head = new THREE.Mesh(carGeo.headGeo, headMat); group.add(head);
+    const pMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(def.paint), vertexColors: true, metalness: 0.52, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 2.6, side: THREE.DoubleSide });
+    const g = def.player ? carGeo.player : carGeo.rival;
+    const body = new THREE.Mesh(g.bodyGeo, pMat); body.castShadow = true; group.add(body);
+    const glass = new THREE.Mesh(g.glassGeo, glassMat); group.add(glass);
+    const head = new THREE.Mesh(g.headGeo, headMat); group.add(head);
     const tMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    const tail = new THREE.Mesh(carGeo.tailGeo, tMat); group.add(tail);
+    const tail = new THREE.Mesh(g.tailGeo, tMat); group.add(tail);
+    group.add(buildNumberMesh(def.player ? "1" : (def.rival?.num || "2")));
     const beam = new THREE.Mesh(beamGeo, beamMat); group.add(beam);
     let flame = null;
     if (def.player) { flame = new THREE.Mesh(flameGeo, flameMat); flame.visible = false; group.add(flame); }
@@ -838,6 +840,11 @@ export function createRenderer(canvas, sim, opts = {}) {
     farMesh.visible = q.far;
     carLight.visible = q.point;
     applySignVisibility(q.extraSigns);
+    for (const car of cars) {
+      const set = qualityIdx === 0 ? carGeo.low : (car.def.player ? carGeo.player : carGeo.rival);
+      car.body.geometry = set.bodyGeo; car.glass.geometry = set.glassGeo; car.head.geometry = set.headGeo; car.tail.geometry = set.tailGeo;
+    }
+    wheelMesh.geometry = qualityIdx === 0 ? carGeo.wheelLow : carGeo.wheelHigh;
     state.quality = q.name; state.level = q.level;
     updateScale();
   }
@@ -858,14 +865,14 @@ export function createRenderer(canvas, sim, opts = {}) {
   let camInit = false, time = 0, finishT = 0, frameAcc = 0, frameN = 0, cooldown = 0, goodStreak = 0, countdownLights = -1, lastFrameT = 0;
   let shake = 0;
 
-  function carPose(obj, s, offset, heading, slope, yLift = 0) {
+  function carPose(obj, s, offset, heading, slope, yLift = 0, roll = 0) {
     const pt = course.pointAt(s, offset);
     const y = pt.y + yLift;
     obj.position.set(pt.x, y, pt.z);
     const trackH = pt.heading;
     const pitch = -Math.atan(slope) * Math.cos(wrapAngle(heading - trackH));
     obj.rotation.order = "YXZ";
-    obj.rotation.set(pitch, heading, 0);
+    obj.rotation.set(pitch, heading, roll);
     return pt;
   }
 
@@ -898,7 +905,8 @@ export function createRenderer(canvas, sim, opts = {}) {
       const c = isP ? p : sim.rivals[i - 1];
       const s = isP ? p.s : c.s, off = isP ? p.offset : c.offset, hd = isP ? p.heading : c.heading;
       const slope = course.slope(s);
-      carPose(car.group, s, off, hd, slope, 0.02);
+      const lean = isP ? (p.steer * 0.06 + p.lateral * 0.004) : (Math.atan2(c.offset - (c.prevOffset ?? c.offset), 0.4) * 0.5);
+      carPose(car.group, s, off, hd, slope, 0.02, reduced ? 0 : clamp(lean, -0.09, 0.09));
       car.tMat.color.setScalar(isP ? (p.brake ? 1.75 : 0.55) : (c.brake ? 1.65 : 0.55));
       car.beam.visible = isP;
       if (car.flame) {
@@ -926,7 +934,7 @@ export function createRenderer(canvas, sim, opts = {}) {
           dummy.position.set(wx, pt.y + 0.37 + 0.02, wz);
           dummy.rotation.order = "YXZ";
           dummy.rotation.set(spin, hd + (front ? steer : 0), 0);
-          dummy.scale.set(1, 1, 1);
+          dummy.scale.set(lx < 0 ? -1 : 1, 1, 1);
           dummy.updateMatrix();
           wheelMesh.setMatrixAt(i * 4 + w, dummy.matrix);
         }
@@ -980,8 +988,8 @@ export function createRenderer(canvas, sim, opts = {}) {
         const hd = isP ? p.heading : c.heading, cy = Math.cos(hd), sy = Math.sin(hd);
         const x = isP ? p.x : c.x, y = isP ? p.y : c.y, z = isP ? p.z : c.z;
         const b = isP ? p.brake : c.brake;
-        for (const lx of [-0.52, 0.52]) putHalo(x + lx * cy + 2.3 * sy, y + 0.56, z - lx * sy + 2.3 * cy, 1.7, 0.75, 0.88, 1.0);
-        putHalo(x - 2.35 * sy, y + 0.76, z - 2.35 * cy, b ? 3.8 : 1.7, 1.0, b ? 0.14 : 0.07, 0.07);
+        for (const lx of [-0.56, 0.56]) putHalo(x + lx * cy + 2.18 * sy, y + 0.64, z - lx * sy + 2.18 * cy, 1.7, 0.75, 0.88, 1.0);
+        putHalo(x - 1.68 * sy, y + 0.94, z - 1.68 * cy, b ? 3.8 : 1.7, 1.0, b ? 0.14 : 0.07, 0.07);
       }
       for (let i = 0; i < starItems.length; i++) {
         const it = starItems[i], gone = it.collectedLap === lap;
@@ -1111,6 +1119,7 @@ export function createRenderer(canvas, sim, opts = {}) {
       }
     });
     for (const k in T) { const v = T[k]; if (Array.isArray(v)) v.forEach(t => t.dispose && t.dispose()); else if (v && v.dispose) v.dispose(); }
+    carGeo.dispose();
     if (moon.shadow.map) moon.shadow.map.dispose();
     renderer.dispose();
     try { renderer.forceContextLoss(); } catch {}

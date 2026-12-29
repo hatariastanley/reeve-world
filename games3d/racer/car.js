@@ -1,5 +1,100 @@
 import * as THREE from "../vendor/three.min.js";
-import { mergeGeometries } from "../vendor/three.min.js";
+import { mergeGeometries, GLTFLoader } from "../vendor/three.min.js";
+
+const CAR_ASSETS = { player: "./assets/car-player.glb", rival: "./assets/car-rival.glb", low: "./assets/car-low.glb" };
+let numState = null;
+
+function cloneGeo(g) {
+  const c = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(g.attributes)) c.setAttribute(k, a.clone());
+  if (g.index) c.setIndex(g.index.clone());
+  c.computeBoundingBox(); c.computeBoundingSphere();
+  return c;
+}
+
+function copyGeo(dst, src) {
+  dst.dispose();
+  for (const k of Object.keys(dst.attributes)) dst.deleteAttribute(k);
+  for (const [k, a] of Object.entries(src.attributes)) dst.setAttribute(k, a);
+  dst.setIndex(src.index || null);
+  dst.clearGroups();
+  dst.boundingBox = null; dst.boundingSphere = null;
+  dst.computeBoundingBox(); dst.computeBoundingSphere();
+  dst.needsUpdate = true;
+}
+
+function numberMaterial(st) {
+  if (st.mat) return st.mat;
+  const canvas = document.createElement("canvas");
+  canvas.width = 384; canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, 384, 256);
+  for (let i = 0; i < 6; i++) {
+    const cx = (i % 3) * 128 + 64, cy = Math.floor(i / 3) * 128 + 64;
+    ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+    ctx.fillStyle = "#f6f4ee"; ctx.fill();
+    ctx.lineWidth = 9; ctx.strokeStyle = "#15151c"; ctx.stroke();
+    ctx.fillStyle = "#111116"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "900 78px 'Arial Black', Arial, sans-serif";
+    ctx.fillText(String(i + 1), cx, cy + 4);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  st.mat = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.12, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
+  return st.mat;
+}
+
+function makeNumberGeo(idx, st) {
+  const pos = [], uv = [], idxArr = [];
+  const col = idx % 3, row = Math.floor(idx / 3);
+  const uAt = a => (col + a) / 3;
+  const vAt = b => 1 - (row + 1 - b) / 2;
+  const grid = (cols, rows, fn) => {
+    const base = pos.length / 3;
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+      const a = c / cols, b = r / rows;
+      const p = fn(a, b);
+      pos.push(p[0], p[1], p[2]); uv.push(uAt(a), vAt(b));
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i0 = base + r * (cols + 1) + c, i1 = i0 + 1, i2 = i0 + cols + 1, i3 = i2 + 1;
+      idxArr.push(i0, i2, i1, i1, i2, i3);
+    }
+  };
+  const roofY = (x, z) => 1.118 - 0.06 * Math.pow(x / 0.26, 2) - 0.05 * Math.pow(z + 0.25, 2) + 0.008;
+  grid(4, 4, (a, b) => {
+    const x = (0.5 - a) * 0.52, z = -0.13 + (b - 0.5) * 0.52;
+    return [x, roofY(x, z), z];
+  });
+  const doorX = (y, z) => 0.993 - 0.38 * Math.pow(y - 0.55, 2) - 0.04 * Math.pow(z - 0.1, 2);
+  grid(4, 4, (a, b) => {
+    const z = 0.1 + (0.5 - a) * 0.36, y = 0.57 + (b - 0.5) * 0.36;
+    return [doorX(y, z), y, z];
+  });
+  grid(4, 4, (a, b) => {
+    const z = 0.1 + (a - 0.5) * 0.36, y = 0.57 + (b - 0.5) * 0.36;
+    return [-doorX(y, z), y, z];
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idxArr);
+  geo.computeBoundingSphere();
+  st.geos.add(geo);
+  return geo;
+}
+
+export function buildNumberMesh(num) {
+  const st = numState;
+  const n = Math.min(6, Math.max(1, parseInt(String(num).replace(/\D/g, ""), 10) || 1));
+  const mesh = new THREE.Mesh(makeNumberGeo(n - 1, st), numberMaterial(st));
+  mesh.visible = st.loaded;
+  mesh.renderOrder = 2;
+  st.meshes.push(mesh);
+  return mesh;
+}
 
 const DARK = [0.045, 0.048, 0.062], CARBON = [0.075, 0.08, 0.1], PAINT = [1, 1, 1];
 
@@ -161,5 +256,43 @@ export function buildCar() {
   const wheelGeo = mergeGeometries(wheelParts, false);
   wheelGeo.computeVertexNormals();
 
-  return { bodyGeo, glassGeo, headGeo, tailGeo, wheelGeo };
+  const player = { bodyGeo, glassGeo, headGeo, tailGeo };
+  const rival = { bodyGeo: cloneGeo(bodyGeo), glassGeo: cloneGeo(glassGeo), headGeo: cloneGeo(headGeo), tailGeo: cloneGeo(tailGeo) };
+  const low = { bodyGeo: cloneGeo(bodyGeo), glassGeo: cloneGeo(glassGeo), headGeo: cloneGeo(headGeo), tailGeo: cloneGeo(tailGeo) };
+  const wheelHigh = wheelGeo, wheelLow = cloneGeo(wheelGeo);
+
+  const st = { mat: null, loaded: false, disposed: false, meshes: [], geos: new Set() };
+  numState = st;
+
+  const loader = new GLTFLoader();
+  const load = key => new Promise((res, rej) => loader.load(new URL(CAR_ASSETS[key], import.meta.url).href, res, undefined, rej));
+  Promise.all([load("player"), load("rival"), load("low")]).then(([pl, rv, lo]) => {
+    if (st.disposed) return;
+    const maps = [
+      [pl, { Body: player.bodyGeo, Glass: player.glassGeo, Head: player.headGeo, Tail: player.tailGeo, WheelHigh: wheelHigh }],
+      [rv, { Body: rival.bodyGeo, Glass: rival.glassGeo, Head: rival.headGeo, Tail: rival.tailGeo }],
+      [lo, { Body: low.bodyGeo, Glass: low.glassGeo, Head: low.headGeo, Tail: low.tailGeo, WheelLow: wheelLow }]
+    ];
+    const found = maps.map(([gltf, map]) => {
+      const meshes = new Map();
+      gltf.scene.traverse(o => { if (o.isMesh && o.name) meshes.set(o.name, o); });
+      for (const name of Object.keys(map)) if (!meshes.has(name)) throw new Error("missing " + name);
+      return [map, meshes];
+    });
+    for (const [map, meshes] of found) for (const [name, dst] of Object.entries(map)) copyGeo(dst, meshes.get(name).geometry);
+    st.loaded = true;
+    for (const m of st.meshes) m.visible = true;
+  }).catch(() => {});
+
+  function dispose() {
+    if (st.disposed) return;
+    st.disposed = true;
+    const geos = new Set([wheelHigh, wheelLow]);
+    for (const set of [player, rival, low]) for (const k of ["bodyGeo", "glassGeo", "headGeo", "tailGeo"]) geos.add(set[k]);
+    for (const g of geos) g.dispose();
+    for (const g of st.geos) g.dispose();
+    if (st.mat) { if (st.mat.map) st.mat.map.dispose(); st.mat.dispose(); }
+  }
+
+  return { player, rival, low, wheelHigh, wheelLow, wheelGeo: wheelHigh, dispose };
 }
