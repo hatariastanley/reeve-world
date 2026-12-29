@@ -1436,8 +1436,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         const trail = new THREE.ConeGeometry(0.34, 5.5, 8, 1, true);
         trail.rotateX(-Math.PI / 2);
         trail.translate(sx * 0.85, -0.02, -8.1);
-        if (trail.attributes.uv) trail.deleteAttribute("uv");
-        gl.push(paint(trail, [0.32, 1.0, 1.5]));
+        gl.push(paint(toParts(trail), [0.32, 1.0, 1.5]));
       }
       shipGlow = new THREE.Mesh(mergeParts(gl), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
       shipGlow.frustumCulled = false;
