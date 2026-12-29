@@ -302,7 +302,7 @@ function startRace(track) {
     const label = threeD ? "best 3D time" : "best time";
     const goals = RACE.goalsFor(r.track, db.races, null, threeD);
     const doneGoals = r.goals ? r.goals.filter(g => r.newGoals.includes(g.id)) : goals.filter(g => r.newGoals.includes(g.id));
-    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${threeD ? "3D race · " : ""}${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit} cones hit</p><p>${r.newBest ? `<b>New ${label}!</b>` : `Your ${label} is ${best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${doneGoals.map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
+    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${threeD ? "3D race · " : ""}${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit === 1 ? "1 cone hit" : `${r.conesHit} cones hit`}</p><p>${r.newBest ? `<b>New ${label}!</b>` : `Your ${label} is ${best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${doneGoals.map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
       <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
   };
   const opts = { track, paint, sound, records:db.races, onActive:beginGame("race",false), done: r => finishRace(true, r) };

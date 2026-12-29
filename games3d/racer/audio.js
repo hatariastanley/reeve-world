@@ -72,6 +72,9 @@ export function createAudio(enabled) {
     else if (name === "bump") { noise(0.18, 520, 0.14, "lowpass", 120); tone(92, 0.18, "sawtooth", 0.055, 44); }
     else if (name === "wall") { noise(0.26, 260, 0.16, "lowpass", 70); tone(70, 0.22, "square", 0.06, 38); }
     else if (name === "pass") { tone(660, 0.1, "triangle", 0.055); tone(880, 0.14, "triangle", 0.055, 880, 0.09); }
+    else if (name === "overtaken") { tone(330, 0.14, "square", 0.05, 220); tone(220, 0.18, "sawtooth", 0.04, 170); }
+    else if (name === "nearmiss") { noise(0.26, 1400, 0.07, "bandpass", 520); }
+    else if (name === "perfect") { tone(784, 0.09, "triangle", 0.055); tone(1046, 0.12, "triangle", 0.055, 1046, 0.08); tone(1318, 0.16, "triangle", 0.05, 1318, 0.16); }
     else if (name === "recover") { tone(330, 0.12, "triangle", 0.05, 520); }
     else if (name === "finish") {
       const notes = [523, 659, 784, 1046, 1318];

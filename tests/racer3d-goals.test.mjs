@@ -14,8 +14,8 @@ test("3D goals share ids with 2D goals and use a per-circuit 3D time target", ()
     assert.deepEqual(d3.map(g => g.id), d2.map(g => g.id));
     assert.deepEqual(d3.map(g => g.id), ["finish", "podium", "win", "time", "stars", "clean", "turbo"]);
     for (const g of d3) if (g.id !== "time") assert.equal(g.label, d2.find(x => x.id === g.id).label, `${track} ${g.id} label matches 2D`);
-    assert.equal(d3.find(g => g.id === "time").label, `Beat ${par3d(track)}s`);
-    assert.equal(d2.find(g => g.id === "time").label, `Beat ${RACE.TRACKS[track].par[0]}s`);
+    assert.equal(d3.find(g => g.id === "time").label, `Beat ${par3d(track)} seconds`);
+    assert.equal(d2.find(g => g.id === "time").label, `Beat ${RACE.TRACKS[track].par[0]} seconds`);
     assert.equal(RACE.TRACKS[track].par3d, par3d(track), `${track} menu target matches the 3D goal target`);
     assert.ok(par3d(track) > RACE.TRACKS[track].par[0] + 20, `${track} 3D target is not the impossible 2D target`);
     assert.ok(par3d(track) >= 75 && par3d(track) <= 95, `${track} 3D target ${par3d(track)}s is in the 75-95s range`);
@@ -37,7 +37,7 @@ test("time goals are judged against the 3D target in 3D and the 2D target in 2D"
     const slow2 = RACE.goalsFor(track, {}, { time: RACE.TRACKS[track].par[0] + 0.5 });
     assert.equal(slow2.find(g => g.id === "time").done, false, `${track}: 2D time goal uses the 2D target`);
     const threeD = RACE.goalsFor(track, {}, null, true);
-    assert.equal(threeD.find(g => g.id === "time").label, `Beat ${par}s`, `${track}: menu/results 3D label uses the 3D target`);
+    assert.equal(threeD.find(g => g.id === "time").label, `Beat ${par} seconds`, `${track}: menu/results 3D label uses the 3D target`);
     assert.equal(RACE.goalsFor(track, {}, { time: par - 0.1 }, true).find(g => g.id === "time").done, true, `${track}: results 3D time goal uses the 3D target`);
     assert.equal(RACE.goalsFor(track, {}, { time: RACE.TRACKS[track].par[0] + 0.5 }, true).find(g => g.id === "time").done, true, `${track}: a 2D-par time does not look slow in 3D`);
   }

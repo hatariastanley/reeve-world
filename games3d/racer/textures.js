@@ -6,12 +6,35 @@ function canvas(w, h) {
   return c;
 }
 
-function tex(c, repeatX = false, repeatY = false) {
+function tex(c, repeatX = false, repeatY = false, aniso = 8) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = repeatX ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.wrapT = repeatY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = aniso;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
+}
+
+const css = c => `rgb(${Math.round(Math.min(1, c[0]) * 255)},${Math.round(Math.min(1, c[1]) * 255)},${Math.round(Math.min(1, c[2]) * 255)})`;
+
+export function makeKerbTexture(colA, colB, aniso = 8) {
+  const c = canvas(64, 128), g = c.getContext("2d");
+  g.fillStyle = css(colA); g.fillRect(0, 0, 64, 64);
+  g.fillStyle = css(colB); g.fillRect(0, 64, 64, 64);
+  for (let i = 0; i < 700; i++) {
+    g.fillStyle = `rgba(${i % 2 ? "255,255,255" : "0,0,0"},${(0.03 + Math.random() * 0.07).toFixed(3)})`;
+    g.fillRect(Math.random() * 64, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  g.fillStyle = "rgba(0,0,0,.42)"; g.fillRect(0, 61, 64, 4); g.fillRect(0, 124, 64, 4);
+  g.fillStyle = "rgba(0,0,0,.30)"; g.fillRect(0, 0, 3, 128); g.fillRect(61, 0, 3, 128);
+  g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(4, 0, 2, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   return t;
 }
 
@@ -24,43 +47,63 @@ function noiseFill(ctx, w, h, base, dots, alpha) {
   }
 }
 
-export function makeTextures() {
+export function makeTextures(opts = {}) {
+  const aniso = opts.aniso || 8;
   const T = {};
   const rnd = (() => { let a = 0x1f3d5b79; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
 
   {
     const c = canvas(256, 512), g = c.getContext("2d");
-    g.fillStyle = "#15161f"; g.fillRect(0, 0, 256, 512);
-    for (let i = 0; i < 14000; i++) {
-      const x = rnd() * 256, y = rnd() * 512, s = rnd() * 2.2 + 0.4, v = rnd();
-      g.fillStyle = v < 0.5 ? `rgba(255,255,255,${(0.02 + rnd() * 0.05).toFixed(3)})` : `rgba(0,0,0,${(0.05 + rnd() * 0.14).toFixed(3)})`;
+    g.fillStyle = "#2a2c3c"; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 48; i++) {
+      const x = rnd() * 256, y = rnd() * 512, w = 30 + rnd() * 90, h = 24 + rnd() * 90;
+      const gr = g.createRadialGradient(x, y, 0, x, y, w);
+      const dark = rnd() < 0.5;
+      gr.addColorStop(0, dark ? "rgba(18,19,28,.42)" : "rgba(72,76,96,.34)");
+      gr.addColorStop(1, dark ? "rgba(18,19,28,0)" : "rgba(72,76,96,0)");
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, w, h, rnd() * 3, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 16000; i++) {
+      const x = rnd() * 256, y = rnd() * 512, s = rnd() * 2.4 + 0.5, v = rnd();
+      g.fillStyle = v < 0.55 ? `rgba(205,210,228,${(0.05 + rnd() * 0.13).toFixed(3)})` : `rgba(6,7,12,${(0.08 + rnd() * 0.2).toFixed(3)})`;
       g.fillRect(x, y, s, s);
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = rnd() * 256, w = 2 + rnd() * 9;
+      g.fillStyle = `rgba(${rnd() < 0.6 ? "188,194,214" : "12,13,20"},${(0.04 + rnd() * 0.06).toFixed(3)})`;
+      g.fillRect(x, 0, w, 512);
     }
     for (let i = 0; i < 9; i++) {
       const x = rnd() * 256, y = rnd() * 512, w = 20 + rnd() * 90, h = 8 + rnd() * 26;
-      g.fillStyle = `rgba(${rnd() < 0.5 ? "8,9,16" : "40,42,58"},${(0.18 + rnd() * 0.22).toFixed(2)})`;
+      g.fillStyle = `rgba(${rnd() < 0.5 ? "8,9,16" : "64,68,88"},${(0.16 + rnd() * 0.2).toFixed(2)})`;
       g.beginPath(); g.ellipse(x, y, w, h, rnd() * 3, 0, 7); g.fill();
     }
-    g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1.2;
-    for (let i = 0; i < 12; i++) {
+    g.strokeStyle = "rgba(6,7,12,.5)"; g.lineWidth = 1.6;
+    for (let i = 0; i < 10; i++) {
       g.beginPath(); let x = rnd() * 256, y = rnd() * 512; g.moveTo(x, y);
       for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 40; y += 12 + rnd() * 26; g.lineTo(x, y); }
       g.stroke();
     }
-    T.asphalt = tex(c, true, true);
+    g.strokeStyle = "rgba(90,94,116,.35)"; g.lineWidth = 1;
+    for (let i = 0; i < 7; i++) {
+      g.beginPath(); let x = rnd() * 256, y = rnd() * 512; g.moveTo(x, y);
+      for (let k = 0; k < 3; k++) { x += (rnd() - 0.5) * 30; y += 18 + rnd() * 30; g.lineTo(x, y); }
+      g.stroke();
+    }
+    T.asphalt = tex(c, true, true, aniso);
   }
   {
     const c = canvas(256, 256), g = c.getContext("2d");
-    g.fillStyle = "#9a9a9a"; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = "#b6b6b6"; g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 42; i++) {
       const x = rnd() * 256, y = rnd() * 256, r = 10 + rnd() * 38;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      const dark = rnd() < 0.65;
-      gr.addColorStop(0, dark ? "rgba(28,28,28,.9)" : "rgba(235,235,235,.8)");
-      gr.addColorStop(1, dark ? "rgba(28,28,28,0)" : "rgba(235,235,235,0)");
+      const dark = rnd() < 0.6;
+      gr.addColorStop(0, dark ? "rgba(118,118,118,.55)" : "rgba(226,226,226,.5)");
+      gr.addColorStop(1, dark ? "rgba(118,118,118,0)" : "rgba(226,226,226,0)");
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     }
-    const t = tex(c, true, true);
+    const t = tex(c, true, true, aniso);
     t.colorSpace = THREE.NoColorSpace;
     T.rough = t;
   }
@@ -69,7 +112,16 @@ export function makeTextures() {
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,.55)"); gr.addColorStop(0.7, "rgba(255,255,255,.12)"); gr.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    T.glow = tex(c);
+    T.glow = tex(c, false, false, 1);
+  }
+  {
+    const c = canvas(64, 64), g = c.getContext("2d");
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,.95)"); gr.addColorStop(0.4, "rgba(255,255,255,.5)"); gr.addColorStop(0.75, "rgba(255,255,255,.12)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.NoColorSpace;
+    T.soft = t;
   }
   {
     const c = canvas(64, 256), g = c.getContext("2d");
@@ -79,7 +131,7 @@ export function makeTextures() {
     const gh = g.createLinearGradient(0, 0, 64, 0);
     gh.addColorStop(0, "rgba(0,0,0,1)"); gh.addColorStop(0.28, "rgba(0,0,0,0)"); gh.addColorStop(0.72, "rgba(0,0,0,0)"); gh.addColorStop(1, "rgba(0,0,0,1)");
     g.globalCompositeOperation = "destination-out"; g.fillStyle = gh; g.fillRect(0, 0, 64, 256);
-    T.streak = tex(c);
+    T.streak = tex(c, false, false, 1);
   }
   {
     const c = canvas(128, 128), g = c.getContext("2d");
@@ -98,7 +150,7 @@ export function makeTextures() {
       const x = i * 72 - 20;
       g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 44, 64); g.lineTo(x, 120); g.lineTo(x + 30, 120); g.lineTo(x + 74, 64); g.lineTo(x + 30, 8); g.closePath(); g.fill();
     }
-    T.chevron = tex(c);
+    T.chevron = tex(c, false, false, aniso);
   }
   {
     const c = canvas(1024, 160), g = c.getContext("2d");
@@ -109,7 +161,30 @@ export function makeTextures() {
     g.font = "900 72px Bungee, Impact, Arial Black, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     g.shadowColor = "#ff3ea5"; g.shadowBlur = 22; g.fillStyle = "#fff";
     g.fillText("NEON CITY", 512, 84);
-    T.banner = tex(c);
+    T.banner = tex(c, false, false, aniso);
+  }
+  {
+    const c = canvas(512, 128), g = c.getContext("2d");
+    g.fillStyle = "#0e0f1a"; g.fillRect(0, 0, 512, 128);
+    const bays = 4, bw = 512 / bays;
+    for (let b = 0; b < bays; b++) {
+      const x0 = b * bw + 7, w = bw - 14, door = b === 1;
+      const gr = g.createLinearGradient(0, 18, 0, 118);
+      const warm = b % 2 === 0;
+      gr.addColorStop(0, warm ? "#ffffff" : "#e8f4ff"); gr.addColorStop(0.55, warm ? "#f2e6cf" : "#cfe6f5"); gr.addColorStop(1, warm ? "#c9a877" : "#8fb0c4");
+      g.fillStyle = gr; g.fillRect(x0, 16, w, 100);
+      g.fillStyle = "rgba(12,12,22,.85)";
+      for (let m = 1; m < 3; m++) g.fillRect(x0 + (w * m) / 3 - 2, 16, 4, 100);
+      g.fillRect(x0, 16, w, 5); g.fillRect(x0, 60, w, 4);
+      if (door) {
+        g.fillStyle = "#0c0d18"; g.fillRect(x0 + w * 0.32, 40, w * 0.36, 76);
+        g.fillStyle = "rgba(255,238,200,.9)"; g.fillRect(x0 + w * 0.38, 48, w * 0.24, 34);
+      }
+      g.fillStyle = "rgba(255,255,255,.35)";
+      for (let s = 0; s < 4; s++) g.fillRect(x0 + 6 + s * (w / 4.4), 68 + (s % 2) * 14, w / 7, 12 + (s % 3) * 8);
+      g.fillStyle = "rgba(10,10,20,.8)"; g.fillRect(x0 - 3, 10, w + 6, 7);
+    }
+    T.shop = tex(c, false, false, aniso);
   }
   const signDefs = [
     { text: "TURBO", fg: "#ff3ea5", bg: "#160a22", border: "#ff8fd0" },
@@ -128,7 +203,7 @@ export function makeTextures() {
     g.shadowColor = def.fg; g.shadowBlur = 26; g.fillStyle = def.fg;
     g.fillText(def.text, 256, 100);
     g.shadowBlur = 10; g.fillStyle = "#fff"; g.globalAlpha = 0.55; g.fillText(def.text, 256, 100);
-    return tex(c);
+    return tex(c, false, false, aniso);
   });
   {
     const faces = [];

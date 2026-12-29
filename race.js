@@ -36,10 +36,10 @@ const GOALS = [
   { id: "finish", label: "Finish the race", test: r => r.place >= 1 },
   { id: "podium", label: "Finish in the top 3", test: r => r.place <= 3 },
   { id: "win", label: "Win the race", test: r => r.place === 1 },
-  { id: "time", label: T => `Beat ${T.par[0]}s`, test: (r, T) => r.time <= T.par[0] },
-  { id: "stars", label: "Collect 12 stars in a race", test: r => r.stars >= 12 },
-  { id: "clean", label: "Finish with no cone hits", test: r => r.conesHit === 0 },
-  { id: "turbo", label: "Use turbo twice in a race", test: r => r.turboUses >= 2 }
+  { id: "time", label: T => `Beat ${T.par[0]} seconds`, test: (r, T) => r.time <= T.par[0] },
+  { id: "stars", label: "Collect 12 stars in one race", test: r => r.stars >= 12 },
+  { id: "clean", label: "Don't hit any cones", test: r => r.conesHit === 0 },
+  { id: "turbo", label: "Use turbo twice in one race", test: r => r.turboUses >= 2 }
 ];
 const MEDALS = { gold: 3, silver: 2, bronze: 1 };
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -68,7 +68,7 @@ function goalsFor(trackId, records, live, threeD = false) {
   const par = threeD ? T.par3d : T.par[0];
   return GOALS.map(g => ({
     id: g.id,
-    label: g.id === "time" ? `Beat ${par}s` : (typeof g.label === "function" ? g.label(T) : g.label),
+    label: g.id === "time" ? `Beat ${par} seconds` : (typeof g.label === "function" ? g.label(T) : g.label),
     done: !!(rec.goals && rec.goals[g.id]) || !!(live && (g.id === "time" ? live.time <= par : g.test(live, T)))
   }));
 }

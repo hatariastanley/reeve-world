@@ -6,7 +6,10 @@ const read = p => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 const hud = read("../games3d/racer/hud.js");
 const main = read("../games3d/racer/main.js");
 const render = read("../games3d/racer/render.js");
+const textures = read("../games3d/racer/textures.js");
 const sim = read("../games3d/racer/sim.js");
+const goals = read("../games3d/racer/goals.js");
+const audio = read("../games3d/racer/audio.js");
 const app = read("../app.js");
 const style = read("../style.css");
 
@@ -67,8 +70,11 @@ test("the renderer fades rivals that sit behind the player on the chase camera",
   assert.match(render, /return rivalFade\(dx \* fx \+ dz \* fz, dx \* rx \+ dz \* rz\)/, "renderer fades rivals in the camera's forward corridor");
   assert.match(render, /m\.opacity = fade; m\.transparent = fade < 0\.999/, "car materials fade out");
   assert.match(render, /car\.group\.visible = fade > 0\.03/, "fully faded rivals are skipped");
-  assert.match(render, /dummy\.scale\.setScalar\(fade > 0\.03 \? 1 : 0\.001\)/, "wheels and shadows fade with the body");
-  assert.match(render, /1\.7 \* hf/, "rival light halos fade too");
+  assert.match(render, /const ws = fade > 0\.03 \? 1 : 0\.001;/, "wheels fade with the body");
+  assert.match(render, /dummy\.scale\.set\(\(lx < 0 \? -1 : 1\) \* ws, ws, ws\)/, "mirrored wheels keep the fade scale");
+  assert.match(render, /dummy\.scale\.setScalar\(fade > 0\.03 \? 1 : 0\.001\)/, "shadow blobs fade with the body");
+  assert.match(render, /headSize \* hf/, "rival headlight halos fade too");
+  assert.match(render, /tailSize \* hf/, "rival tail halos fade too");
 });
 
 test("the terrain meets the runoff edge with no gap", () => {
@@ -109,4 +115,97 @@ test("the live race feeds the driver input as a function so every physics subste
   assert.match(main, /sim\.step\(dt, readInput\)/, "the simulation evaluates input per substep");
   assert.match(sim, /const dynamic = typeof input === "function"/);
   assert.match(sim, /tick\(SUB, dynamic \? input\(\) : input\)/);
+});
+
+test("city facades have real material, shop windows, cornices and rooftop detail", () => {
+  assert.match(render, /MeshStandardMaterial\(\{ color: 0x6a6f9a/, "facades use a visible base material");
+  assert.match(render, /float cornice = smoothstep\(vTopY - 0\.95/, "every building gets a cornice band");
+  assert.match(render, /float trim = smoothstep\(0\.11, 0\.16, f\.x\)/, "windows get visible frames and sills");
+  assert.match(render, /map: T\.shop, vertexColors: true/, "ground-floor shop windows are textured");
+  assert.match(render, /rooftop clutter/, "rooftops carry tanks, plant boxes and antenna masts");
+  assert.match(textures, /T\.shop = tex\(c, false, false, aniso\)/, "the shopfront texture is mipmapped and anisotropic");
+});
+
+test("the road shows asphalt texture, lane wear and, in the desert, sand and rubber", () => {
+  assert.match(render, /roadMat\.onBeforeCompile = shader =>/, "road material carries a wear shader");
+  assert.match(render, /float trackL = smoothstep\(0\.30, 0\.16/, "tyre wear bands follow the lanes");
+  assert.match(render, /float skid = smoothstep\(0\.82, 0\.97/, "rubber skid marks darken the tarmac");
+  assert.match(render, /float sandMask = smoothstep/, "desert sand drifts over the tarmac edges");
+  assert.match(render, /const sandAmt = track === "desert" \? "1\.0" : "0\.0"/, "only the desert gets sand");
+  assert.match(textures, /#2a2c3c/, "asphalt texture is no longer near black");
+});
+
+test("textures set anisotropy and mip levels, and kerbs use a mipmapped stripe texture", () => {
+  assert.match(textures, /t\.anisotropy = aniso;/, "canvas textures take anisotropy");
+  assert.match(textures, /LinearMipmapLinearFilter/, "mip levels are set explicitly");
+  assert.match(render, /const maxAniso = Math\.min\(8, renderer\.capabilities\.getMaxAnisotropy\(\)\)/, "renderer passes its max anisotropy");
+  assert.match(render, /T\.kerb = makeKerbTexture\(TH\.kerb\.cols\[0\], TH\.kerb\.cols\[1\], maxAniso\)/, "kerbs are textured");
+  assert.match(render, /\(s, u\) => \[u, s \/ 8\.4\], 2\.2, side < 0/, "kerb strips are subdivided along the bend");
+  assert.match(render, /const segs = Math\.max\(1, Math\.ceil\(L \/ stepM\)\)/, "ribbons sample the course at arbitrary s");
+  assert.match(render, /polygonOffsetFactor: -4, polygonOffsetUnits: -4/, "lane markings keep their depth offset");
+});
+
+test("headlight beams start narrow at the lamp, close halos fade and rivals stay dim unless braking", () => {
+  assert.match(render, /c\.rotateX\(-Math\.PI \/ 2\);\s*\n\s*c\.translate\(sx \* 0\.56, 0\.64, 2\.3 \+ 5\.5\)/, "beams widen ahead of the car instead of pooling on it");
+  assert.match(render, /smoothstep\(0\.0, 0\.22, vT\)/, "beams fade in at the lamp");
+  assert.match(render, /vFade = smoothstep\(3\.5, 13\.0, d\)/, "halos fade when the camera gets close");
+  assert.match(render, /c\.brake \? 1\.55 : 0\.14/, "rival tail lights are dim unless braking");
+  assert.match(render, /b \? 2\.2 : 0\.32/, "rival tail halos are small unless braking");
+  assert.match(render, /const tailCol = b \? \[1\.0, 0\.16, 0\.08\]/, "braking rivals glow red");
+});
+
+test("desert has canyon walls, a rock arch over the road, walking dinosaurs and soft dust", () => {
+  assert.match(render, /canyon walls hugging the road/, "canyon walls stand near the road");
+  assert.match(render, /natural rock arch over the road/, "a rock arch spans the road");
+  assert.match(render, /const strataAt = y =>/, "rock layers use strata colours");
+  assert.match(render, /sauBodyGeo\(\)/, "the long-neck is a smooth body");
+  assert.match(render, /triHeadGeo\(\)/, "the three-horned dinosaur has frill and horns");
+  assert.match(render, /const stride = d\.kind === "sau" \? 1\.5 : 2\.1/, "walking legs use a stride");
+  assert.match(render, /sauNeckM\.setMatrixAt\(d\.i, outM\)/, "the long neck sways");
+  assert.match(render, /sauTailM\.setMatrixAt\(d\.i, outM\)/, "the tail sways");
+  assert.match(render, /triLegM\.setMatrixAt\(d\.i \* 4 \+ w, outM\)/, "the three-horned dinosaur walks");
+  assert.match(render, /map: T\.soft, vertexColors: true, transparent: true, opacity: 0\.3/, "dust uses a soft sprite, not hard squares");
+});
+
+test("space shows the planet on the main straight, a passing ship and lit road studs", () => {
+  assert.match(render, /planet\.position\.set\(mainStraight\.x \+ mainStraight\.dx \* 590/, "the planet sits ahead on the main straight");
+  assert.match(render, /ship\.visible = true;/, "a spaceship passes by");
+  assert.match(render, /lit road studs along both edges and the lane centre/, "road studs are lit");
+  assert.match(render, /map: T\.soft, vertexColors: true, transparent: true, opacity: 0\.8/, "space motes use a soft sprite");
+});
+
+test("cars cast real sun shadows through a low-detail proxy and the player's wheels are cheap", () => {
+  assert.match(render, /const shadowOnlyMat = new THREE\.MeshBasicMaterial\(\{ colorWrite: false, depthWrite: false \}\)/, "the shadow proxy is invisible in the colour pass");
+  assert.match(render, /shadowProxy\.castShadow = true/, "the proxy casts the car's sun shadow");
+  assert.match(render, /body\.castShadow = !def\.player/, "rivals cast their own shadows and the player uses the proxy");
+  assert.match(render, /car\.shadowProxy\.visible = q\.shadows/, "the proxy is skipped at low quality");
+  assert.match(render, /new THREE\.InstancedMesh\(carGeo\.wheelLow, wheelMat, 6 \* 4\)/, "all wheels use the low-detail wheel mesh");
+  assert.match(render, /wheelMesh\.castShadow = false/, "wheels do not double the shadow pass");
+});
+
+test("the finish has confetti, a short victory camera and a banner that never covers the car", () => {
+  assert.match(render, /function spawnConfetti\(\)/, "confetti is spawned at the finish");
+  assert.match(render, /ev\.type === "finish"[\s\S]{0,80}spawnConfetti\(\)/, "the finish event starts the confetti");
+  assert.match(render, /const ang = h \+ Math\.PI \+ \(0\.62 - Math\.PI\) \* e/, "the victory camera sweeps from behind to a front three-quarter view");
+  assert.match(render, /const t = clamp\(finishT \/ 2\.4, 0, 1\)/, "the sweep is short");
+  assert.match(render, /ev\.type === "perfect"[\s\S]{0,140}emit\(sparks/, "a perfect corner gets sparkles");
+  assert.match(hud, /\.r3-finish\{position:absolute;left:0;right:0;top:0;/, "the finish banner sits at the top of the canvas");
+  assert.equal(/\.r3-finish\{position:absolute;inset:0;/.test(hud), false, "the finish banner no longer covers the middle of the screen");
+});
+
+test("race cues and goal wording read well for an eight-year-old", () => {
+  assert.match(main, /"Overtaken! Get them back!"/, "overtaken cue");
+  assert.match(main, /"So close! Near miss!"/, "near-miss cue");
+  assert.match(main, /"Perfect corner! Smooth driving\."/, "perfect-corner cue");
+  assert.match(main, /audio\.sfx\("overtaken"\)/, "overtaken sound");
+  assert.match(main, /audio\.sfx\("nearmiss"\)/, "near-miss sound");
+  assert.match(main, /audio\.sfx\("perfect"\)/, "perfect-corner sound");
+  assert.match(audio, /name === "overtaken"/, "audio defines the overtaken cue");
+  assert.match(audio, /name === "perfect"/, "audio defines the perfect-corner cue");
+  assert.match(goals, /Beat \$\{t\} seconds/, "time goal says seconds in full");
+  assert.match(goals, /"Collect 12 stars in one race"/, "star goal is simple");
+  assert.match(goals, /"Don't hit any cones"/, "clean goal is simple");
+  assert.match(goals, /"Use turbo twice in one race"/, "turbo goal is simple");
+  assert.match(goals, /"Finish the race"/, "the first goal stays simple");
+  assert.match(app, /r\.conesHit === 1 \? "1 cone hit"/, "results say 1 cone hit, not 1 cones hit");
 });

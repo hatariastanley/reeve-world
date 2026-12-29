@@ -37,11 +37,11 @@ const CSS = `
 .r3-goals li.r3-goal-done{color:#c6ff4a}
 .r3-keys{font-size:.7rem;color:#a99fd6;margin:5px 0 9px}
 .r3-resume{min-height:42px;padding:7px 22px;border-radius:14px;border:3px solid #14102b;background:#c6ff4a;color:#14102b;font:900 1rem Nunito,sans-serif;cursor:pointer}
-.r3-finish{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .25s}
+.r3-finish{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;align-items:flex-start;padding-top:54px;pointer-events:none;opacity:0;transition:opacity .2s}
 .r3-finish.on{opacity:1}
-.r3-finish div{text-align:center;background:rgba(9,7,26,.72);border:3px solid #c6ff4a;border-radius:22px;padding:12px 28px;box-shadow:0 0 40px rgba(198,255,74,.4)}
-.r3-finish b{display:block;font:400 2.8rem/1.05 Bungee,sans-serif;color:#c6ff4a;text-shadow:4px 4px 0 #14102b}
-.r3-finish span{font-size:.95rem;color:#fff}
+.r3-finish div{text-align:center;background:rgba(9,7,26,.78);border:3px solid #c6ff4a;border-radius:18px;padding:7px 24px;box-shadow:0 0 28px rgba(198,255,74,.35)}
+.r3-finish b{display:block;font:400 1.75rem/1.05 Bungee,sans-serif;color:#c6ff4a;text-shadow:3px 3px 0 #14102b}
+.r3-finish span{font-size:.88rem;color:#fff}
 .r3-pausebtn{position:absolute;right:10px;top:136px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(9,7,26,.78);color:#fff;font-size:.9rem;pointer-events:auto;cursor:pointer;display:grid;place-items:center;padding:0}
 .r3-touch{display:none}
 @media (max-width:620px){
@@ -53,8 +53,9 @@ const CSS = `
   .r3-goal span{font-size:.68rem;padding:2px 7px}
   .r3-tr{display:none}
   .r3-count{font-size:4rem}
-  .r3-finish b{font-size:2rem}
-  .r3-finish span{font-size:.8rem}
+  .r3-finish{padding-top:112px}
+  .r3-finish b{font-size:1.35rem}
+  .r3-finish span{font-size:.76rem}
   .r3-card{padding:12px 14px}
 }
 @media (pointer:coarse){

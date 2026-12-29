@@ -306,7 +306,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     wait: COUNTDOWN, s: START_S, offset: 0, vx: 0, vz: 0, total: START_S, lapsCompleted: 0,
     boost: 0, fuel: 0, turboReady: false, draft: 0, bump: 0, slip: 0, steer: 0, steerAngle: 0, brake: false,
     offroadTime: 0, topSpeed: 0, passes: 0, lastPlace: 6, wheelSpin: 0, recovered: 0, stuck: 0, wrong: 0,
-    wall: 0, finished: false, finishTime: 0, finishedPlace: 0, y: 0, slope: 0, index: 0
+    wall: 0, finished: false, finishTime: 0, finishedPlace: 0, y: 0, slope: 0, index: 0, nearCd: 0
   };
   let start = course.pointAt(START_S, 0);
   p.x = start.x; p.z = start.z; p.y = start.y; p.heading = start.heading;
@@ -326,7 +326,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     return r;
   });
 
-  let acc = 0, prevTurbo = false, raceTime = 0, goEmitted = false, resultLocked = false;
+  let acc = 0, prevTurbo = false, raceTime = 0, goEmitted = false, resultLocked = false, cornerT = 0, cornerOK = false;
 
   function rank() {
     const list = [{ ref: p, fin: p.finished, ft: p.finishTime, total: p.total }].concat(rivals.map(r => ({ ref: r, fin: r.finished, ft: r.finishTime, total: r.total })));
@@ -437,7 +437,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
       return;
     }
     raceTime += dt; p.time = raceTime;
-    p.boost = Math.max(0, p.boost - dt); p.bump = Math.max(0, p.bump - dt); p.wall = Math.max(0, p.wall - dt);
+    p.boost = Math.max(0, p.boost - dt); p.bump = Math.max(0, p.bump - dt); p.wall = Math.max(0, p.wall - dt); p.nearCd = Math.max(0, p.nearCd - dt);
     const steer = clamp(Number(input && input.steer) || 0, -1, 1);
     const braking = !!(input && input.brake);
     const wantTurbo = !!(input && input.turbo);
@@ -575,6 +575,9 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
         if (d > 0) r.speed *= 1.01; else r.speed *= 0.97;
         p.bump = 0.4;
         events.push({ type: "bump" });
+      } else if (Math.abs(d) < 2.4 && Math.abs(doff) >= 1.65 && Math.abs(doff) < 3.3 && Math.abs(p.speed) > 12 && p.nearCd <= 0) {
+        p.nearCd = 1.8;
+        events.push({ type: "nearmiss" });
       }
     }
 
@@ -582,10 +585,21 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
     if (Math.abs(wrapAngle(trackH - p.heading)) > 1.35) p.wrong += dt; else p.wrong = Math.max(0, p.wrong - dt * 2);
     if (p.stuck > 1.1 || p.wrong > 0.75 || p.offroadTime > 2.4) recover();
 
+    const kNow = Math.abs(course.curvature(p.s));
+    if (kNow > 0.02) {
+      if (cornerT === 0) cornerOK = true;
+      cornerT += dt;
+      if (p.slide || off || p.wall > 0 || p.bump > 0) cornerOK = false;
+    } else if (cornerT > 0) {
+      if (cornerT > 0.55 && cornerOK && p.speed > 14) events.push({ type: "perfect" });
+      cornerT = 0; cornerOK = false;
+    }
+
     updateRivals(dt);
     const before = p.lastPlace;
     rank();
     if (p.place < before && p.wait <= 0) { p.passes++; events.push({ type: "pass", place: p.place }); }
+    else if (p.place > before && p.wait <= 0) events.push({ type: "overtaken", place: p.place });
     p.lastPlace = p.place;
     if (p.total >= laps * L && !p.over) {
       p.over = true; p.finished = true; p.finishTime = raceTime; p.lap = laps;

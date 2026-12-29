@@ -111,6 +111,9 @@ export async function start(root, args = {}) {
     else if (ev.type === "bump") { audio.sfx("bump"); eventTip = { text: "Rival close! Steer around them.", t: 1.0 }; }
     else if (ev.type === "wall") { audio.sfx("wall"); eventTip = { text: "Easy! Keep off the barriers.", t: 1.0 }; }
     else if (ev.type === "pass") { audio.sfx("pass"); eventTip = { text: `Nice pass! You're in ${ordinal(ev.place)}.`, t: 1.3 }; }
+    else if (ev.type === "overtaken") { audio.sfx("overtaken"); eventTip = { text: "Overtaken! Get them back!", t: 1.2 }; }
+    else if (ev.type === "nearmiss") { audio.sfx("nearmiss"); eventTip = { text: "So close! Near miss!", t: 0.9 }; }
+    else if (ev.type === "perfect") { audio.sfx("perfect"); flashT = Math.max(flashT, 0.22); eventTip = { text: "Perfect corner! Smooth driving.", t: 1.2 }; }
     else if (ev.type === "recover") { audio.sfx("recover"); eventTip = { text: "Back on track — go go go!", t: 1.1 }; }
     else if (ev.type === "finish") finish(ev.place, ev.time);
   }
@@ -129,7 +132,7 @@ export async function start(root, args = {}) {
     if (needBrake) return "Bend ahead — hold ↓ or BRAKE to slow down!";
     if (p.boost > 0) return "Turbo! Hold your line.";
     if (p.fuel >= PHYS.STARS_PER_TURBO) return "Turbo ready — press Space on a straight!";
-    if (p.draft > 0.5) return "Slipstream! Stay tucked in for extra speed.";
+    if (p.draft > 0.5) return "Slipstream! Stay close for extra speed.";
     if (sim.laps * sim.length - p.progress < 55) return "Finish line ahead — full speed!";
     if (p.lap === sim.laps && p.progress > (sim.laps - 1) * sim.length + sim.length * 0.5) return "Last lap — you've got this!";
     return "Follow the glowing line through the bends.";

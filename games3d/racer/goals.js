@@ -3,10 +3,10 @@ const GOALS = [
   { id: "finish", label: "Finish the race", test: r => r.place >= 1 },
   { id: "podium", label: "Finish in the top 3", test: r => r.place <= 3 },
   { id: "win", label: "Win the race", test: r => r.place === 1 },
-  { id: "time", label: t => `Beat ${t}s`, test: (r, t) => r.time <= t },
-  { id: "stars", label: "Collect 12 stars in a race", test: r => r.stars >= 12 },
-  { id: "clean", label: "Finish with no cone hits", test: r => r.conesHit === 0 },
-  { id: "turbo", label: "Use turbo twice in a race", test: r => r.turboUses >= 2 }
+  { id: "time", label: t => `Beat ${t} seconds`, test: (r, t) => r.time <= t },
+  { id: "stars", label: "Collect 12 stars in one race", test: r => r.stars >= 12 },
+  { id: "clean", label: "Don't hit any cones", test: r => r.conesHit === 0 },
+  { id: "turbo", label: "Use turbo twice in one race", test: r => r.turboUses >= 2 }
 ];
 const MEDALS = { gold: 3, silver: 2, bronze: 1 };
 const medalFor = place => place === 1 ? "gold" : place === 2 ? "silver" : place === 3 ? "bronze" : null;

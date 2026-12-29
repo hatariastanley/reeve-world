@@ -260,3 +260,33 @@ test("sim and drivers are pure, seeded, and three-free", () => {
   const e = createSim({ track: "city", seed: 1 });
   assert.equal(e.phys.TOP, PHYS.TOP);
 });
+
+test("races fire overtake, overtaken, near-miss and perfect-corner cues without changing the rules", () => {
+  for (const track of TRACK_IDS) {
+    const sim = createSim({ track, wins: 0, seed: 2 });
+    const pol = drivers(sim).racingLine;
+    const seen = {};
+    let steps = 0;
+    while (!sim.player.over && sim.player.time < 300 && steps < 200000) {
+      for (const ev of sim.step(1 / 60, () => pol())) seen[ev.type] = (seen[ev.type] || 0) + 1;
+      steps++;
+    }
+    assert.ok(sim.player.over, `${track}: race finishes`);
+    assert.ok((seen.perfect || 0) >= 1, `${track}: a clean bend earns a perfect-corner cue (${JSON.stringify(seen)})`);
+    assert.ok((seen.nearmiss || 0) >= 1, `${track}: squeezing past a rival earns a near-miss cue (${JSON.stringify(seen)})`);
+    assert.ok((seen.pass || 0) >= 4, `${track}: overtaking fires pass cues (${JSON.stringify(seen)})`);
+    assert.equal(sim.player.stars <= 36 && sim.player.turboUses >= 2 && sim.player.turboUses <= 5, true, `${track}: cues do not hand out stars or boosts`);
+  }
+  const sim = createSim({ track: "city", wins: 0, seed: 1 });
+  const pol = drivers(sim).racingLine;
+  let overtaken = false, t = 0, guard = 0;
+  while (!sim.player.over && t < 110 && guard < 200000) {
+    for (const ev of sim.step(1 / 60, () => t < 30 ? pol() : { steer: 0, brake: false, turbo: false })) if (ev.type === "overtaken") overtaken = true;
+    t = sim.player.time; guard++;
+  }
+  assert.ok(overtaken, "a rival passing the player fires an overtaken cue");
+  const a = createSim({ track: "desert", wins: 0, seed: 2 }), b = createSim({ track: "desert", wins: 0, seed: 2 });
+  const da = drivers(a).racingLine, db = drivers(b).racingLine;
+  for (let i = 0; i < 1200; i++) { a.step(1 / 60, da); b.step(1 / 60, db); }
+  assert.ok(Math.abs(a.player.time - b.player.time) < 1e-12 && Math.abs(a.player.s - b.player.s) < 1e-9, "cue state is deterministic");
+});
