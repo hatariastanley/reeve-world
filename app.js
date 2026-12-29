@@ -241,7 +241,7 @@ const kindergartenRow = () => `<a class="app app-kinder" href="explore/">
   <span class="get">Open</span>
 </a>`;
 const spotlight = (id,title,goal) => `<button class="app spotlight ${id}-cover" data-do="app" data-id="${id}">
-  <img src="icons/${id}-cover.svg" alt=""><span><b>${title}</b>${goal}</span><strong>${locked() ? "Locked" : "Play"}</strong></button>`;
+  <img src="icons/${id}-cover.webp" alt=""><span><b>${title}</b>${goal}</span><strong>${locked() ? "Locked" : "Play"}</strong></button>`;
 function home() {
   run = null;
   const { s } = picks(2)[0];
@@ -252,7 +252,7 @@ function home() {
     <div class="shelf learning">${["stories","math","lab","geo","bible","stickers"].map(appRow).join("")}</div></div>
     <div class="arcade"><div class="bank"><h2>Games</h2><b>${db.lock ? `Play time <span data-clock>${playTime.label}</span>` : "Free play"}</b></div>
     <p>${db.lock ? `Finish a story and its quiz for ${playTime.minutes} minutes. Each title counts once a day.` : "Reading limit off. Choose your next challenge."}</p>
-    <div class="covers">${spotlight("race","Turbo Racer","Three circuits. Five rivals.")}${spotlight("rescue","Coast Rescue","Plan a route. Save the crew.")}</div>
+    <div class="covers">${spotlight("race","Turbo Racer","Three 3D circuits. Five rivals.")}${spotlight("rescue","Coast Rescue","Plan a route. Save the crew.")}</div>
     <div class="shelf other-games">${["escape","capitals","hideout"].map(appRow).join("")}</div></div></div></div>`);
 }
 function askToRead() {
@@ -275,28 +275,38 @@ const stickersView = () => show(`${backBar}<h1 class="logo space-logo">🌟 Stic
 /* ---------- racing ---------- */
 let paint = "red", sound = true;
 function raceMenu() {
+  const threeD = GAMES3D.supported();
   show(`${backBar}<h1 class="logo space-logo">🏎️ Turbo Racer</h1><div class="checker"></div><p class="sub">Grab 8 stars to fill your turbo. Watch out for cones!</p>
+    ${threeD ? `<p class="sub">Three real 3D circuits: neon city streets, a dinosaur canyon and a banked road through space. Rivals get faster each time you win.</p>` : ""}
     <h2>Pick your car color</h2><div class="chips paints">${Object.entries(RACE.PAINT).map(([k, c]) => `<button class="chip" style="--c:${c}" data-do="paint" data-id="${k}" aria-pressed="${k === paint}">${k}</button>`).join("")}<button class="chip" data-do="sound" aria-pressed="${sound}">${sound ? "🔊 Sound on" : "🔇 Sound off"}</button></div>
     <h2>Pick a track</h2><div class="doors">${Object.entries(RACE.TRACKS).map(([k, t], i) => {
-      const rec = RACE.recordOf(db.races,k), goals = RACE.goalsFor(k,db.races);
+      const rec = RACE.recordOf(db.races,k), goals = RACE.goalsFor(k, db.races, null, threeD);
+      const best = threeD ? rec.best3d : rec.best, target = threeD ? t.par3d : t.par[0];
+      const shown = best != null ? `Best ${best}s` : `Target ${target}s`;
       return `<button class="door circuit" style="--stripe:${t.edge[0]};--sky:${t.sky[1]}" data-do="race" data-id="${k}">
         <small>0${i+1} / ${goals.filter(g=>g.done).length} of ${goals.length} goals</small><b>${t.name}</b>
-        <span>${rec.best ? `Best ${rec.best}s` : `Target ${t.par[0]}s`} · Rivals level ${Math.min(rec.wins,3)+1} of 4</span>
+        <span>${threeD ? "3D · " : ""}${shown} · Rivals level ${Math.min(rec.wins,3)+1} of 4</span>
         <span>${goals.find(g=>!g.done)?.label || "All goals complete!"} →</span></button>`;
     }).join("")}</div>`);
 }
 function startRace(track) {
   if (locked()) return askToRead();
   enter("play", "race"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Quit race">✕</button><h1 class="mini">${RACE.TRACKS[track].name}</h1></div><div id="stage"></div>`, false);
-  const root = document.getElementById("stage"), opts = { track, paint, sound, records:db.races, onActive:beginGame("race",false), done: r => {
+  const root = document.getElementById("stage");
+  const finishRace = (threeD, r) => {
     db.races[r.track] = r.record;
     save();
     if (locked()) return;
     const place = ["1st", "2nd", "3rd", "4th", "5th", "6th"][r.place - 1];
-    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit} cones hit</p><p>${r.newBest ? "<b>New best time!</b>" : `Your best time is ${r.record.best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${r.goals.filter(g=>r.newGoals.includes(g.id)).map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
+    const best = threeD ? r.record.best3d : r.record.best;
+    const label = threeD ? "best 3D time" : "best time";
+    const goals = RACE.goalsFor(r.track, db.races, null, threeD);
+    const doneGoals = r.goals ? r.goals.filter(g => r.newGoals.includes(g.id)) : goals.filter(g => r.newGoals.includes(g.id));
+    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${threeD ? "3D race · " : ""}${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit} cones hit</p><p>${r.newBest ? `<b>New ${label}!</b>` : `Your ${label} is ${best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${doneGoals.map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
       <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
-  } };
-  stopRace = GAMES3D.start("race", root, opts, () => { toast("Playing the simple version on this computer."); return RACE.start(root, opts); });
+  };
+  const opts = { track, paint, sound, records:db.races, onActive:beginGame("race",false), done: r => finishRace(true, r) };
+  stopRace = GAMES3D.start("race", root, opts, () => { toast("Playing the simple version on this computer."); return RACE.start(root, { ...opts, done: r => finishRace(false, r) }); });
 }
 function mathMenu() {
   show("",false);

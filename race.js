@@ -7,21 +7,21 @@ const TRACKS = {
     sky: ["#06051a", "#1b1147", "#7a2b8f"], skyType: "city", fog: "#2a1650",
     grass: ["#141033", "#1a1540"], shoulder: ["#241d4d", "#2a2258"], road: ["#3a3658", "#353152"],
     rumble: ["#ff3ea5", "#f4f1ff"], edge: "#ff3ea5", line: "#ffe66b", lamp: "#ffe9b0", lampGlow: "rgba(255,220,150,.5)",
-    side: ["tower", "sign", "tower"], lights: true, curve: 1, par: [47, 53, 61], pace: 1
+    side: ["tower", "sign", "tower"], lights: true, curve: 1, par: [47, 53, 61], par3d: 86, pace: 1
   },
   desert: {
     name: "Dino Canyon", emoji: "🦖", blurb: "Sunset canyon, long straights and dinosaur country.",
     sky: ["#2b1a5e", "#ff7a45", "#ffe29a"], skyType: "desert", fog: "#ffb36b",
     grass: ["#d99a4e", "#cf8f44"], shoulder: ["#b87a3a", "#ad7034"], road: ["#75665c", "#6d5e55"],
     rumble: ["#c0392b", "#fff3e0"], edge: "#ffb347", line: "#fff8e7",
-    side: ["cactus", "rock", "mesa", "dino"], lights: false, curve: 1.2, par: [47, 53, 61], pace: 1.01
+    side: ["cactus", "rock", "mesa", "dino"], lights: false, curve: 1.2, par: [47, 53, 61], par3d: 84, pace: 1.01
   },
   space: {
     name: "Galaxy Road", emoji: "🪐", blurb: "Deep-space highway with glowing crystals and big curves.",
     sky: ["#030214", "#0d1a5c", "#3a1f8a"], skyType: "space", fog: "#1b1466",
     grass: ["#0a0726", "#0e0a30"], shoulder: ["#171048", "#1c1454"], road: ["#4a3fb5", "#4338a6"],
     rumble: ["#23e6d5", "#c6ff4a"], edge: "#23e6d5", line: "#ff7cc4",
-    side: ["planet", "crystal", "asteroid", "beacon"], lights: false, curve: 1.45, par: [48, 54, 62], pace: 1.02
+    side: ["planet", "crystal", "asteroid", "beacon"], lights: false, curve: 1.45, par: [48, 54, 62], par3d: 85, pace: 1.02
   }
 };
 const PAINT = { red: "#ff3b3b", blue: "#2f8bff", green: "#38c95c", gold: "#ffc531", violet: "#b26bff", teal: "#23e6d5" };
@@ -49,25 +49,27 @@ const betterMedal = (a, b) => (MEDALS[b] || 0) > (MEDALS[a] || 0) ? b : a || nul
 
 function recordOf(records, track) {
   const raw = records && records[track];
-  if (typeof raw === "number") return { best: raw, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
+  if (typeof raw === "number") return { best: raw, best3d: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
   if (raw && typeof raw === "object") return {
     best: typeof raw.best === "number" ? raw.best : (typeof raw.time === "number" ? raw.time : null),
+    best3d: typeof raw.best3d === "number" && Number.isFinite(raw.best3d) ? raw.best3d : null,
     bestPlace: raw.bestPlace || 0, wins: raw.wins || 0, races: raw.races || 0,
     stars: raw.stars || 0, turboUses: raw.turboUses || 0, cleanRaces: raw.cleanRaces || 0,
     medal: raw.medal || null, goals: raw.goals && typeof raw.goals === "object" ? raw.goals : {}
   };
-  return { best: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
+  return { best: null, best3d: null, bestPlace: 0, wins: 0, races: 0, stars: 0, turboUses: 0, cleanRaces: 0, medal: null, goals: {} };
 }
 function goalDefs(trackId) {
   const T = TRACKS[trackId] || TRACKS.city;
   return GOALS.map(g => ({ id: g.id, label: typeof g.label === "function" ? g.label(T) : g.label }));
 }
-function goalsFor(trackId, records, live) {
+function goalsFor(trackId, records, live, threeD = false) {
   const T = TRACKS[trackId] || TRACKS.city, rec = recordOf(records, trackId);
+  const par = threeD ? T.par3d : T.par[0];
   return GOALS.map(g => ({
     id: g.id,
-    label: typeof g.label === "function" ? g.label(T) : g.label,
-    done: !!(rec.goals && rec.goals[g.id]) || !!(live && g.test(live, T))
+    label: g.id === "time" ? `Beat ${par}s` : (typeof g.label === "function" ? g.label(T) : g.label),
+    done: !!(rec.goals && rec.goals[g.id]) || !!(live && (g.id === "time" ? live.time <= par : g.test(live, T)))
   }));
 }
 function mergeRecord(prev, r) {
@@ -76,6 +78,7 @@ function mergeRecord(prev, r) {
   for (const g of r.goals || []) if (g.done) goals[g.id] = true;
   return {
     best: base.best == null || r.time < base.best ? r.time : base.best,
+    best3d: base.best3d,
     bestPlace: base.bestPlace ? Math.min(base.bestPlace, r.place) : r.place,
     wins: base.wins + (r.place === 1 ? 1 : 0),
     races: base.races + 1,

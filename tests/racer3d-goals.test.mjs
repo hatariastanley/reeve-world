@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+global.window = global;
+await import("../race.js");
+await import("../progress.js");
+const { goalDefs, goalsFor, par3d, recordOf, merge3DRecord } = await import("../games3d/racer/goals.js");
+
+const TRACKS = ["city", "desert", "space"];
+
+test("3D goals share ids with 2D goals and use a per-circuit 3D time target", () => {
+  for (const track of TRACKS) {
+    const d3 = goalDefs(track), d2 = RACE.goalDefs(track);
+    assert.deepEqual(d3.map(g => g.id), d2.map(g => g.id));
+    assert.deepEqual(d3.map(g => g.id), ["finish", "podium", "win", "time", "stars", "clean", "turbo"]);
+    for (const g of d3) if (g.id !== "time") assert.equal(g.label, d2.find(x => x.id === g.id).label, `${track} ${g.id} label matches 2D`);
+    assert.equal(d3.find(g => g.id === "time").label, `Beat ${par3d(track)}s`);
+    assert.equal(d2.find(g => g.id === "time").label, `Beat ${RACE.TRACKS[track].par[0]}s`);
+    assert.equal(RACE.TRACKS[track].par3d, par3d(track), `${track} menu target matches the 3D goal target`);
+    assert.ok(par3d(track) > RACE.TRACKS[track].par[0] + 20, `${track} 3D target is not the impossible 2D target`);
+    assert.ok(par3d(track) >= 75 && par3d(track) <= 95, `${track} 3D target ${par3d(track)}s is in the 75-95s range`);
+  }
+});
+
+test("time goals are judged against the 3D target in 3D and the 2D target in 2D", () => {
+  for (const track of TRACKS) {
+    const par = par3d(track);
+    const done3 = goalsFor(track, {}, { place: 1, time: par - 0.1, stars: 12, turboUses: 2, conesHit: 0 });
+    assert.ok(done3.every(g => g.done), `${track}: a great 3D race completes every 3D goal`);
+    const slow3 = goalsFor(track, {}, { place: 1, time: par + 0.2, stars: 12, turboUses: 2, conesHit: 0 });
+    assert.equal(slow3.find(g => g.id === "time").done, false, `${track}: just over the 3D target misses the time goal`);
+    const mid3 = goalsFor(track, {}, { time: 47.5 });
+    assert.equal(mid3.find(g => g.id === "time").done, true, `${track}: 47.5s beats the 3D target`);
+    assert.equal(mid3.find(g => g.id === "podium").done, false, `${track}: live result without a place does not complete podium`);
+    const fast2 = RACE.goalsFor(track, {}, { place: 1, time: RACE.TRACKS[track].par[0] - 0.1, stars: 12, turboUses: 2, conesHit: 0 });
+    assert.ok(fast2.every(g => g.done), `${track}: 2D target still completes every 2D goal`);
+    const slow2 = RACE.goalsFor(track, {}, { time: RACE.TRACKS[track].par[0] + 0.5 });
+    assert.equal(slow2.find(g => g.id === "time").done, false, `${track}: 2D time goal uses the 2D target`);
+    const threeD = RACE.goalsFor(track, {}, null, true);
+    assert.equal(threeD.find(g => g.id === "time").label, `Beat ${par}s`, `${track}: menu/results 3D label uses the 3D target`);
+    assert.equal(RACE.goalsFor(track, {}, { time: par - 0.1 }, true).find(g => g.id === "time").done, true, `${track}: results 3D time goal uses the 3D target`);
+    assert.equal(RACE.goalsFor(track, {}, { time: RACE.TRACKS[track].par[0] + 0.5 }, true).find(g => g.id === "time").done, true, `${track}: a 2D-par time does not look slow in 3D`);
+  }
+});
+
+test("records load old numbers and old objects, and a 3D race never lowers or replaces the 2D best", () => {
+  const legacy = recordOf({ city: 45 }, "city");
+  assert.equal(legacy.best, 45);
+  assert.equal(legacy.best3d, null);
+  const oldObj = recordOf({ city: { best: 44, wins: 2, races: 3, goals: { win: true } } }, "city");
+  assert.equal(oldObj.best, 44);
+  assert.equal(oldObj.best3d, null);
+  assert.equal(oldObj.wins, 2);
+  assert.equal(oldObj.goals.win, true);
+  const with3d = recordOf({ city: { best: 44, best3d: 80.5 } }, "city");
+  assert.equal(with3d.best, 44);
+  assert.equal(with3d.best3d, 80.5);
+  const prev = recordOf({ city: { best: 45, wins: 1, races: 3, stars: 18, turboUses: 2, cleanRaces: 1, medal: "bronze", goals: { finish: true } } }, "city");
+  const r1 = merge3DRecord(prev, { time: 82.4, place: 2, stars: 24, turboUses: 3, conesHit: 0, medal: "silver", goals: [{ id: "finish", done: true }, { id: "time", done: true }] });
+  assert.equal(r1.best, 45, "3D race keeps the 2D best");
+  assert.equal(r1.best3d, 82.4);
+  assert.equal(r1.wins, 1);
+  assert.equal(r1.races, 4);
+  assert.equal(r1.stars, 24);
+  assert.equal(r1.turboUses, 3);
+  assert.equal(r1.cleanRaces, 2);
+  assert.equal(r1.medal, "silver");
+  assert.equal(r1.goals.finish, true);
+  assert.equal(r1.goals.time, true);
+  const r2 = merge3DRecord(r1, { time: 80.1, place: 1, stars: 30, turboUses: 4, conesHit: 1, medal: "gold", goals: [{ id: "win", done: true }] });
+  assert.equal(r2.best, 45, "faster 3D race still never touches the 2D best");
+  assert.equal(r2.best3d, 80.1, "faster 3D time becomes the 3D best");
+  assert.equal(r2.wins, 2);
+  assert.equal(r2.medal, "gold");
+  const r3 = merge3DRecord(r2, { time: 90, place: 5, stars: 10, turboUses: 1, conesHit: 2, medal: null, goals: [] });
+  assert.equal(r3.best3d, 80.1, "slower 3D race keeps the 3D best");
+  assert.equal(r3.best, 45);
+  assert.equal(r3.races, 6);
+  const fresh = merge3DRecord(recordOf({}, "city"), { time: 84, place: 1, stars: 26, turboUses: 3, conesHit: 0, medal: "gold", goals: [{ id: "win", done: true }] });
+  assert.equal(fresh.best, null, "a 3D race never invents a 2D best");
+  assert.equal(fresh.best3d, 84);
+  const fromNum = merge3DRecord(recordOf({ city: 46 }, "city"), { time: 83, place: 3, stars: 20, turboUses: 2, conesHit: 1, medal: "bronze", goals: [] });
+  assert.equal(fromNum.best, 46);
+  assert.equal(fromNum.best3d, 83);
+  const only3d = merge3DRecord(recordOf({ city: { best3d: 79 } }, "city"), { time: 85, place: 2, stars: 22, turboUses: 3, conesHit: 0, medal: "silver", goals: [] });
+  assert.equal(only3d.best3d, 79);
+  assert.equal(only3d.best, null);
+});
+
+test("a 2D race never touches the 3D best and keeps the 2D best rules", () => {
+  const race = { place: 1, stars: 15, turboUses: 2, conesHit: 0, medal: "gold", goals: [{ id: "finish", done: true }] };
+  const prev = RACE.recordOf({ city: { best: 45, best3d: 80.5, wins: 1, races: 2 } }, "city");
+  assert.equal(prev.best3d, 80.5);
+  const faster = RACE.mergeRecord(prev, { ...race, time: 44 });
+  assert.equal(faster.best, 44);
+  assert.equal(faster.best3d, 80.5, "a faster 2D race keeps the 3D best untouched");
+  const slower = RACE.mergeRecord(prev, { ...race, time: 50, place: 4, medal: null });
+  assert.equal(slower.best, 45);
+  assert.equal(slower.best3d, 80.5);
+  const legacy = RACE.mergeRecord(45, { ...race, time: 46 });
+  assert.equal(legacy.best, 45);
+  assert.equal(legacy.best3d, null);
+  assert.equal(RACE.recordOf({ city: 45 }, "city").best3d, null);
+  const old = RACE.recordOf({ city: { best: 44, wins: 1 } }, "city");
+  assert.equal(old.best3d, null);
+  assert.equal(RACE.mergeRecord(old, { ...race, time: 47 }).best3d, null);
+});
+
+test("progress merge keeps the best 3D time across tabs while preserving 2D bests and old records", () => {
+  const a = PROGRESS.mergeRace({ best: 45, best3d: 82.4, wins: 1, races: 3 }, { best: 45, best3d: 79.2, wins: 1, races: 4 });
+  assert.equal(a.best, 45);
+  assert.equal(a.best3d, 79.2);
+  assert.equal(a.races, 4);
+  const b = PROGRESS.mergeRace({ best: 45, best3d: null }, { best: 46, best3d: 80 });
+  assert.equal(b.best, 45);
+  assert.equal(b.best3d, 80);
+  const c = PROGRESS.mergeRace({ best: 45, best3d: 80 }, { best: null, best3d: 83 });
+  assert.equal(c.best, 45);
+  assert.equal(c.best3d, 80);
+  const d = PROGRESS.mergeRace(45, { best: 44, best3d: 81 });
+  assert.equal(d.best, 44);
+  assert.equal(d.best3d, 81);
+  const e = PROGRESS.mergeRace(45, 44);
+  assert.equal(e, 44);
+  const f = PROGRESS.mergeRace({ best: 44 }, { best: 44, best3d: 78 });
+  assert.equal(f.best, 44);
+  assert.equal(f.best3d, 78, "an old object without best3d adopts the other tab's 3D best");
+  const g = PROGRESS.mergeRace({ best: 45, best3d: null }, { best: null, best3d: 82 });
+  assert.equal(g.best, 45, "a 3D-only record never replaces the 2D best");
+  assert.equal(g.best3d, 82);
+  const base = { city: { best: 45 } }, ours = { city: { best: 45, best3d: 82 } }, theirs = { city: { best: 45, best3d: 80 } };
+  const merged = PROGRESS.merge("races", base, ours, theirs);
+  assert.equal(merged.city.best, 45);
+  assert.equal(merged.city.best3d, 80);
+  assert.equal(ours.city.best3d, 80, "merge updates the local record in place");
+  const oldNum = PROGRESS.merge("races", { city: 47 }, { city: 47 }, { city: { best: 46, best3d: 81 } });
+  assert.equal(oldNum.city.best, 46);
+  assert.equal(oldNum.city.best3d, 81);
+});
