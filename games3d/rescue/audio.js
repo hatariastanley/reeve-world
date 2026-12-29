@@ -125,6 +125,24 @@ export function createAudio(muted = false) {
       notes.forEach((f, i) => blip(f, 0.32, "triangle", 0.1, 0, i * 0.13));
     },
     tug() { blip(116, 0.7, "sawtooth", 0.06, -14); blip(146, 0.7, "triangle", 0.05, -10, 0.05); },
+    horn(short = false) {
+      if (!ensure() || isMuted) return;
+      const dur = short ? 0.7 : 1.35, t = now();
+      for (const [freq, vol, detune] of [[92, 0.16, 0], [138, 0.12, 3], [184, 0.07, -4]]) {
+        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "sawtooth"; o.frequency.value = freq; o.detune.value = detune;
+        o2.type = "triangle"; o2.frequency.value = freq * 2.01;
+        f.type = "lowpass"; f.frequency.setValueAtTime(520, t); f.frequency.linearRampToValueAtTime(260, t + dur); f.Q.value = 2.2;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
+        g.gain.setValueAtTime(vol, t + Math.max(0.1, dur - 0.18));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(f); o2.connect(f); f.connect(g); g.connect(master);
+        o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+        track(o); track(o2);
+      }
+      noiseBurst(0.35, 240, 0.05, "lowpass", 0.02);
+    },
     thunder() { noiseBurst(2.4, 120, 0.11, "lowpass", 0.5); },
     foghorn() { blip(92, 1.5, "sine", 0.045); blip(138, 1.4, "sine", 0.03, 0, 0.05); },
     click() { blip(880, 0.05, "sine", 0.05); },

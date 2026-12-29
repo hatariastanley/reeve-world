@@ -268,7 +268,7 @@ export async function start(root, args = {}) {
               <li><i class="k home"></i>Harbour <b>return here</b></li>
             </ul>
           </div>
-          <p class="c3d-tip">Click a square next to the boat, or use arrows. <b>U</b> undoes. <b>H</b> adds 3 legs. <b>Enter</b> sets sail.</p>
+          <p class="c3d-tip">Click a square next to the boat, or use arrows. <b>U</b> undoes. <b>H</b> adds 3 legs. <b>Enter</b> sets sail. <b>Space</b> sounds the horn at sea.</p>
         </div>
       </div>
     </div>
@@ -320,7 +320,7 @@ export async function start(root, args = {}) {
 
   let level = 0, bay = R.chart(0), meta = metaList[0], themeName = meta.theme;
   let sim = createSim(0);
-  let phase = "plan", chartOpen = true, plan = [bay.home], planDirty = false, course = [], courseIdx = 0, hintCells = [], hintUntil = 0;
+  let phase = "plan", chartOpen = true, plan = [bay.home], planDirty = false, course = [], courseIdx = 0, hintCells = [], hintUntil = 0, homecomingPlayed = false;
   let hoverCell = -1, winShown = false, ready = false, stopped = false, paused = false, hidden = !!document.hidden, dialogOpen = false;
   let lastActive = null, raf = 0, lastTs = 0, clockT = 0;
   let quality = 1, qAccum = 0, qFrames = 0, qGood = 0;
@@ -369,7 +369,7 @@ export async function start(root, args = {}) {
     themeName = meta.theme;
     sim = createSim(level);
     sim._steer = 0; sim._accel = 0;
-    phase = "plan"; chartOpen = true; plan = [bay.home]; planDirty = false; course = []; courseIdx = 0; hintCells = []; hintUntil = 0;
+    phase = "plan"; chartOpen = true; plan = [bay.home]; planDirty = false; course = []; courseIdx = 0; hintCells = []; hintUntil = 0; homecomingPlayed = false;
     hoverCell = -1; winShown = false; tugTimer = 0; msgText = ""; msgUntil = 0;
     clearKeys();
     world.setMission(level, bay, meta);
@@ -533,6 +533,7 @@ export async function start(root, args = {}) {
     phase = "win"; chartOpen = false; winShown = true;
     planEl.hidden = true;
     world.setPlan([], []);
+    if (world.celebrate) world.celebrate(true);
     const spent = sim.fuelBurned, stars = sim.stars;
     recordResult3D(db, level, spent, stars, save, sim.tugUsed);
     updateTabs();
@@ -588,6 +589,15 @@ export async function start(root, args = {}) {
       sim._accel = input.throttle * 4.6 - sim.speed * 0.22;
       sim.step(dt, input);
       advanceCourse();
+      if (!homecomingPlayed && sim.pending.length === 0 && !sim.finished) {
+        const hp = cellCenter(bay.home), hd = Math.hypot(hp.x - sim.x, hp.z - sim.z);
+        if (hd < 48) {
+          homecomingPlayed = true;
+          if (world.celebrate) world.celebrate(false);
+          audio.horn(true);
+          flashMsg("Harbour lights are on — bring her in!", 3);
+        }
+      }
       drainEvents();
       if (sim.finished && phase !== "win") onFinish();
       audio.engine(input.throttle > 0 ? input.throttle : 0.12, sim.speed / 12);
@@ -672,7 +682,11 @@ export async function start(root, args = {}) {
     else if (sim.nearSwimmer >= 0) msg = "Glide in slowly to pick them up.";
     else if (sim.pending.length === 0) msg = "Everyone aboard! Head for the harbour.";
     else if (sim.fuel < sim.tank * 0.2) msg = "Fuel is getting low — plan a calm way home.";
-    else msg = "Follow the lit buoys or steer freely.";
+    else {
+      const tc = course.length ? course[Math.min(courseIdx, course.length - 1)] : nearestOpenCell(bay, tgt.x, tgt.z);
+      const roughAhead = bay.map[tc] === "~" || bay.map[nearestOpenCell(bay, sim.x, sim.z)] === "~";
+      msg = roughAhead ? "Rough water — 3 fuel a square!" : "Follow the lit buoys or steer freely.";
+    }
     if (force || lastHud.msg !== msg) { lastHud.msg = msg; hud.msg.textContent = msg; }
     if (force || lastHud.chart !== chartOpen) {
       lastHud.chart = chartOpen;
@@ -776,6 +790,11 @@ export async function start(root, args = {}) {
     }
     if (k === "Enter" || k === " ") {
       if (planning) { e.preventDefault(); startSailing(); }
+      else if (k === " " && phase === "sail" && !chartOpen && !e.repeat) {
+        e.preventDefault();
+        audio.horn();
+        if (world.horn) world.horn();
+      }
       return;
     }
     if (lower === "c") { e.preventDefault(); toggleChart(); return; }
