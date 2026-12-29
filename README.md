@@ -18,6 +18,25 @@ No CDN, external scripts or secrets: everything is served from this folder, with
 
 To run it locally: `python3 -m http.server` and open http://localhost:8000.
 
+## Real-time 3D games
+
+`games3d/loader.js` is a classic script that exposes `window.GAMES3D`. It loads `games3d/racer/main.js` or `games3d/rescue/main.js` on demand and falls back to the 2D game if WebGL2 is missing, loading fails or takes longer than 25 seconds. Nothing under `games3d/` is requested until a game opens.
+
+`games3d/vendor/three.min.js` is one minified ES module built from `three@0.188.0` with `GLTFLoader`, `mergeGeometries`, `mergeVertices`, `Sky` and `RoomEnvironment`. Its MIT licence is in `games3d/vendor/THREE-LICENSE.txt`. Rebuild it outside the repository with:
+
+```sh
+mkdir -p /tmp/three-build && cd /tmp/three-build && npm init -y && npm install three@0.188.0 esbuild@0.28.2
+cat > entry.js <<'EOF'
+export * from "three";
+export { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+export { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+export { Sky } from "three/addons/objects/Sky.js";
+export { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+EOF
+./node_modules/.bin/esbuild entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=none --outfile=/workspace/reeve-world/games3d/vendor/three.min.js
+cp node_modules/three/LICENSE /workspace/reeve-world/games3d/vendor/THREE-LICENSE.txt
+```
+
 ## Laptop play and time limits
 
 `laptop.css` puts the reader beside its picture, the answer pad beside the math problem, and learning and games side by side on the home screen. Long story lists and recommendations still scroll. Use arrow keys for story pages and number keys for quiz answers.

@@ -288,14 +288,15 @@ function raceMenu() {
 function startRace(track) {
   if (locked()) return askToRead();
   enter("play", "race"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Quit race">✕</button><h1 class="mini">${RACE.TRACKS[track].name}</h1></div><div id="stage"></div>`, false);
-  stopRace = RACE.start(document.getElementById("stage"), { track, paint, sound, records:db.races, onActive:beginGame("race",false), done: r => {
+  const root = document.getElementById("stage"), opts = { track, paint, sound, records:db.races, onActive:beginGame("race",false), done: r => {
     db.races[r.track] = r.record;
     save();
     if (locked()) return;
     const place = ["1st", "2nd", "3rd", "4th", "5th", "6th"][r.place - 1];
     show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit} cones hit</p><p>${r.newBest ? "<b>New best time!</b>" : `Your best time is ${r.record.best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${r.goals.filter(g=>r.newGoals.includes(g.id)).map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
       <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
-  } });
+  } };
+  stopRace = GAMES3D.start("race", root, opts, () => { toast("Playing the simple version on this computer."); return RACE.start(root, opts); });
 }
 function mathMenu() {
   show("",false);
@@ -347,7 +348,8 @@ function spaceView(t) {
   }
   if (t === "rescue") {
     show(`<div class="top"><button class="btn ghost small" data-do="exit">◀ Home</button><h1 class="mini">Coast Rescue</h1></div><div id="coast"></div>`);
-    stopRace = RESCUE.start(document.getElementById("coast"), db, save, beginGame("rescue",false));
+    const root = document.getElementById("coast"), onActive = beginGame("rescue",false);
+    stopRace = GAMES3D.start("rescue", root, { db, save, onActive }, () => { toast("Playing the simple version on this computer."); return RESCUE.start(root, db, save, onActive); });
     return;
   }
   if (t === "hideout") {
