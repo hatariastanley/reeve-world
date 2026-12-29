@@ -32,7 +32,7 @@ function create(db, store, today = () => new Date().toDateString()) {
     return state.day !== today() || !state.earned.includes(id);
   }
   function credit(id, level) {
-    if (!db.lock || level === "no") return 0;
+    if (level === "no") return 0;
     load();
     if (!eligible(id)) return 0;
     if (state.day !== today()) { state.earned = []; state.day = today(); }

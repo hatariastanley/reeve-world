@@ -39,12 +39,31 @@ test("the final second, reload, second tab, and override keep one balance", () =
   assert.equal(load().locked,true);
   db.lock = false;
   assert.equal(load().locked,false);
-  assert.equal(first.credit("b","yes"),0);
+  assert.equal(first.credit("b","yes"),10);
+  assert.equal(load().ms,600000);
   db.lock = true;
-  assert.equal(load().credit("b","yes"),10);
+  assert.equal(load().credit("b","yes"),0);
   db.lock = false;
   first.spend(5000);
   assert.equal(load().ms,600000);
+});
+
+test("reading while the limit is off banks minutes for later and still spends nothing", () => {
+  const {db,load,nextDay} = fixture();
+  db.lock = false;
+  const clock = load();
+  assert.equal(clock.credit("gecko","no"),0);
+  assert.equal(clock.credit("gecko","yes"),10);
+  assert.equal(load().ms,600000);
+  assert.equal(load().credit("gecko","some"),0);
+  clock.spend(600000);
+  assert.equal(load().ms,600000);
+  db.lock = true;
+  assert.equal(load().locked,false);
+  assert.equal(load().label,"10:00");
+  nextDay();
+  assert.equal(load().credit("gecko","yes"),10);
+  assert.equal(load().ms,1200000);
 });
 
 test("legacy same-day access migrates once, not on each page load", () => {

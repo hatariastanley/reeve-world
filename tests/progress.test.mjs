@@ -54,6 +54,16 @@ test("rescue best fuel and stars keep the best per index", () => {
   assert.deepEqual(PROGRESS.merge("rescues", [], [17], [16, 22]), [16, 22]);
 });
 
+test("same room changed in both tabs unions solved clues and keeps more hints", () => {
+  const base = { pyramid: { hints: 0, solved: ["torch"] } };
+  const ours = { pyramid: { hints: 1, solved: ["torch", "wall"] } };
+  const theirs = { pyramid: { hints: 2, solved: ["torch", "sphinx"] } };
+  const merged = PROGRESS.merge("rooms", base, ours, theirs);
+  assert.equal(merged, ours);
+  assert.deepEqual(merged.pyramid.solved, ["torch", "wall", "sphinx"]);
+  assert.equal(merged.pyramid.hints, 2);
+});
+
 test("rooms merge per key and propagate deletions when unchanged here", () => {
   const base = { a: { solved: ["x"] }, b: { solved: ["y"] }, c: { solved: [] } };
   const ours = { a: { solved: ["x"] }, b: { solved: ["y", "z"] }, c: { solved: [] } };

@@ -267,7 +267,7 @@ function buddySvg(st, mini) {
 
 /* ---------- view ---------- */
 let root = null, state = null, dbRef = null, saveFn = null, tool = "grass", focus = { x: 5, y: 5 };
-let onClick = null, onKey = null, active = false, walkTimer = null;
+let onClick = null, onKey = null, active = false, walkTimer = null, saved = null;
 
 function stopWalk() {
   if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; save(); }
@@ -277,7 +277,7 @@ function stop() {
   stopWalk();
   if (onClick && root) root.removeEventListener("click", onClick);
   if (onKey && root) root.removeEventListener("keydown", onKey);
-  onClick = onKey = null; root = null;
+  onClick = onKey = null; root = null; saved = null;
 }
 const cellAt = (x, y) => state.grid[y * SIZE + x];
 function bridgeGoal() {
@@ -305,7 +305,11 @@ function bridgeGoal() {
   return `<b>Bridge challenge · ${best}/4 edges</b><br>${goal} <strong>${count} blocks used.</strong>`;
 }
 const dayNum = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 86400000);
-function save() { dbRef.hideout = state; saveFn(); }
+function save() {
+  saved = clean(state, dbRef);
+  dbRef.hideout = clean(saved, dbRef);
+  saveFn();
+}
 function status(t) { const e = root.querySelector("#h-status"); if (e) e.textContent = t; }
 function toastLike(t) { status(t); }
 
@@ -348,8 +352,8 @@ function chipsHtml(list, field, title) {
 const nameForm = (val = "") => `<label for="h-name-input">What should we call your buddy?</label>
   <div class="row"><input id="h-name-input" maxlength="18" autocomplete="off" placeholder="Pip" value="${esc(val)}" aria-label="Buddy's name"><button class="btn small" data-h="name">${val ? "Save name" : "Name my buddy"}</button></div>
   <button class="btn ghost small" data-h="idea">🎲 Give me a name idea</button>`;
-function render() {
-  stopWalk();
+function render(keepWalk) {
+  if (!keepWalk) stopWalk();
   const p = progress(dbRef), name = state.name || "your buddy";
   const fx = focus.x, fy = focus.y;
   const cells = state.grid.map((t, i) => {
@@ -482,6 +486,39 @@ function dress(field, id) {
   render();
   root.querySelector(`[data-h=dress][data-field="${field}"][data-id="${id}"]`)?.focus();
 }
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function focusSelector(el) {
+  if (!el || !root.contains(el)) return null;
+  if (el.id) return `#${el.id}`;
+  const h = el.dataset?.h;
+  if (!h) return null;
+  if (h === "cell") return `[data-h="cell"][data-x="${el.dataset.x}"][data-y="${el.dataset.y}"]`;
+  if (h === "tool") return `[data-h="tool"][data-id="${el.dataset.id}"]`;
+  if (h === "dress") return `[data-h="dress"][data-field="${el.dataset.field}"][data-id="${el.dataset.id}"]`;
+  return `[data-h="${h}"]`;
+}
+function refresh() {
+  if (!active || !root || !dbRef) return;
+  const remote = clean(dbRef.hideout, dbRef), base = saved || clean(state, dbRef);
+  const pick = k => same(state[k], base[k]) ? remote[k] : state[k];
+  const grid = remote.grid.map((v, i) => same(state.grid[i], base.grid[i]) ? v : state.grid[i]);
+  const found = {};
+  for (const k of Object.keys(SURPRISES)) found[k] = same(state.found[k], base.found[k]) ? remote.found[k] : state.found[k];
+  state = clean({
+    name: pick("name"), species: pick("species"), color: pick("color"), hat: pick("hat"), gear: pick("gear"), charm: pick("charm"),
+    grid, bx: pick("bx"), by: pick("by"), lastVisit: pick("lastVisit"), visits: pick("visits"), surprise: pick("surprise"), found
+  }, dbRef);
+  saved = clean(remote, dbRef);
+  const activeEl = document.activeElement, key = focusSelector(activeEl);
+  const input = root.querySelector("#h-name-input"), typed = input ? input.value : null;
+  const range = input && activeEl === input ? [input.selectionStart, input.selectionEnd] : null;
+  render(true);
+  if (typed != null) {
+    const next = root.querySelector("#h-name-input");
+    if (next) { next.value = typed; if (range) { try { next.setSelectionRange(range[0], range[1]); } catch {} } }
+  }
+  if (key) root.querySelector(key)?.focus({ preventScroll: true });
+}
 
 function start(r, db, store, opts) {
   stop();
@@ -539,5 +576,5 @@ function start(r, db, store, opts) {
   root.addEventListener("click", onClick);
   root.addEventListener("keydown", onKey);
 }
-window.HIDEOUT_GAME = { SIZE, TILES, BRICKS, SPECIES, COLORS, HATS, GEAR, CHARMS, progress, clean, summary, start, stop };
+window.HIDEOUT_GAME = { SIZE, TILES, BRICKS, SPECIES, COLORS, HATS, GEAR, CHARMS, progress, clean, summary, start, stop, refresh };
 })();

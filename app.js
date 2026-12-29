@@ -95,11 +95,11 @@ function picks(n, skip) {
 }
 
 /* ---------- views ---------- */
-let filter = "all", run = null, stopRace = null, room = null;
+let filter = "all", run = null, stopRace = null, room = null, roomId = null;
 function show(html, focus = true) {
   leaveGame();
   SCIENCE_LAB.stop();
-  stopVoice(); window.MATH_GAME.stop(); window.HIDEOUT_GAME.stop(); stopRace?.(); stopRace = room = null; app.innerHTML = html; window.scrollTo(0, 0);
+  stopVoice(); window.MATH_GAME.stop(); window.HIDEOUT_GAME.stop(); stopRace?.(); stopRace = room = roomId = null; app.innerHTML = html; window.scrollTo(0, 0);
   if (focus) { const h = app.querySelector("h1,h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 }
 let toastT;
@@ -202,7 +202,11 @@ window.addEventListener("pageshow", syncGame);
 window.addEventListener("storage", e => {
   if (e.key !== PLAY_TIME.KEY && e.key !== KEY) return;
   const before = [db.lock, locked(), playTime.minutes].join();
-  if (e.key === KEY) sync();
+  if (e.key === KEY) {
+    sync();
+    if (room && roomId) room.adopt(db.rooms[roomId]);
+    window.HIDEOUT_GAME.refresh();
+  }
   playTime.load();
   if (playing) syncGame();
   else if (app.querySelector(".launch")) {
@@ -309,12 +313,19 @@ function startRoom(id) {
   if (locked()) return askToRead();
   const r = ESCAPE.ROOMS[id];
   enter("play", "escape"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Leave the room">✕</button><h1 class="mini">${esc(r.name)}</h1><button class="btn ghost small" data-do="hint">💡 Hint</button></div><div id="stage"></div>`, false);
+  roomId = id;
   room = ESCAPE.start(document.getElementById("stage"), id, ({ hints }) => {
     delete db.rooms[id];
     if (!db.escaped.includes(id)) db.escaped.push(id);
     save();
     show(`<article class="page end"><div class="big" aria-hidden="true">🎉</div><h1>You escaped!</h1><p>${esc(r.win)}</p><p><b>${hints ? `Hints used: ${hints}` : "You used no hints. Super detective!"}</b></p></article><footer><button class="btn" data-do="exit">🗝️ More rooms</button></footer>`);
-  }, db.rooms[id], data => { db.rooms[id] = data; save(); });
+  }, db.rooms[id], data => {
+    const remote = stored().rooms?.[id];
+    const solved = [...new Set([...(Array.isArray(data.solved) ? data.solved : []), ...(Array.isArray(remote?.solved) ? remote.solved : [])])];
+    const hints = Math.max(Number.isSafeInteger(data.hints) ? data.hints : 0, Number.isSafeInteger(remote?.hints) ? remote.hints : 0);
+    db.rooms[id] = { hints, solved };
+    save();
+  });
   beginGame("escape");
 }
 function stickers(list, title) {
@@ -461,7 +472,7 @@ const summary = h => [`Story: ${byId(h.id)?.title || h.id}`, `Reading check: ${h
 function endView() {
   const again = finished(run.s.id), rated = db.ratings[run.s.id], from = history.state?.space;
   report(run);
-  const reward = run.earned ? `You earned ${run.earned} minutes! You have ${playTime.label} to play.` :
+  const reward = run.earned ? (db.lock ? `You earned ${run.earned} minutes! You have ${playTime.label} to play.` : `You earned ${run.earned} minutes! They are saved for later.`) :
     run.rushed ? "That was quick! Take time to read the pages or use Read to me to earn play time." :
     "You earned time for this story already today. Pick a different story for more.";
   const { s } = run, score = run.first.filter(Boolean).length;
@@ -469,7 +480,7 @@ function endView() {
   show(`<div class="${s.topic}"><article class="page end"><div class="big" aria-hidden="true">${s.emoji}</div><h1>${again ? "You read it again!" : "You won a sticker!"}</h1><p class="score">${score} / ${s.quiz.length}</p><p>${cheer}</p>
     <p class="wow"><b>🤯 Wow fact:</b> ${esc(s.wow)}</p><p><b>How was this story?</b></p>
     <div class="rate">${[["love", "😍 Loved it"], ["ok", "🙂 It was OK"], ["meh", "😴 Not for me"]].map(([k, l]) => `<button class="btn plain small" data-do="rate" data-id="${k}" aria-pressed="${k === rated}"${k === rated ? ` style="background:var(--lime)"` : ""}>${l}</button>`).join("")}</div></article>
-    <div class="goal post-story${run.earned ? " won" : ""}">${db.lock ? `<b>${reward}</b>` : ""}<div class="row">${locked() ? "" : `<button class="btn small" data-do="play" data-id="rescue">Coast Rescue</button><button class="btn small" data-do="play" data-id="race">Turbo Racer</button>`}<button class="btn plain small" data-do="goRead">More stories</button><button class="btn ghost small" data-do="exit">Back</button></div></div>
+    <div class="goal post-story${run.earned ? " won" : ""}">${db.lock || run.earned ? `<b>${reward}</b>` : ""}<div class="row">${locked() ? "" : `<button class="btn small" data-do="play" data-id="rescue">Coast Rescue</button><button class="btn small" data-do="play" data-id="race">Turbo Racer</button>`}<button class="btn plain small" data-do="goRead">More stories</button><button class="btn ghost small" data-do="exit">Back</button></div></div>
     <section id="more"></section><footer><button class="btn" data-do="exit">${APPS[from] ? `${APPS[from][0]} ${APPS[from][1]}` : "🏠 Home"}</button></footer></div>`);
   drawMore();
 }

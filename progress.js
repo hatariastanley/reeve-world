@@ -65,6 +65,17 @@ function mergeEscaped(base, ours, theirs) {
   for (const x of Array.isArray(theirs) ? theirs : []) if (!before.has(x) && !out.includes(x)) out.push(x);
   return out;
 }
+function mergeRoom(ours, theirs) {
+  if (!isObj(ours)) return isObj(theirs) ? theirs : ours;
+  if (!isObj(theirs)) return ours;
+  const solved = Array.isArray(ours.solved) ? ours.solved : [];
+  for (const x of Array.isArray(theirs.solved) ? theirs.solved : []) if (!solved.includes(x)) solved.push(x);
+  ours.solved = solved;
+  const a = Number.isSafeInteger(ours.hints) ? ours.hints : 0;
+  const b = Number.isSafeInteger(theirs.hints) ? theirs.hints : 0;
+  ours.hints = Math.max(a, b);
+  return ours;
+}
 function mergeBest(ours, theirs, pick) {
   const out = Array.isArray(ours) ? ours : [], t = Array.isArray(theirs) ? theirs : [];
   const len = Math.max(out.length, t.length), result = [];
@@ -87,8 +98,8 @@ function merge(k, base, ours, theirs) {
   if (k === "rescues") return mergeBest(ours, theirs, Math.min);
   if (k === "rescueStars") return mergeBest(ours, theirs, Math.max);
   if (k === "likes" || k === "hideout") return ours;
-  if (isObj(ours) || isObj(theirs) || isObj(base)) return mergeObject(base, ours, theirs, k === "races" ? mergeRace : null);
+  if (isObj(ours) || isObj(theirs) || isObj(base)) return mergeObject(base, ours, theirs, k === "races" ? mergeRace : k === "rooms" ? mergeRoom : null);
   return ours;
 }
-window.PROGRESS = { merge, mergeObject, mergeRace, mergeHist, mergeEscaped, mergeBest };
+window.PROGRESS = { merge, mergeObject, mergeRace, mergeRoom, mergeHist, mergeEscaped, mergeBest };
 })();

@@ -22,7 +22,7 @@ To run it locally: `python3 -m http.server` and open http://localhost:8000.
 
 `laptop.css` puts the reader beside its picture, the answer pad beside the math problem, and learning and games side by side on the home screen. Long story lists and recommendations still scroll. Use arrow keys for story pages and number keys for quiz answers.
 
-Finish a story at reading pace or listen to it, then complete the quiz, to bank **10 minutes** by default. Grown-ups can choose 5, 10, 15, 20 or 30 minutes for future awards or turn the limit off without spending the balance. Each title pays once per local calendar day. Unused time carries over in `reeves-world:play-time` on this browser. Existing same-day reading access migrates once to a single 10-minute allowance. This is a local family routine, not tamper-proof parental control.
+Finish a story at reading pace or listen to it, then complete the quiz, to bank **10 minutes** by default. Grown-ups can choose 5, 10, 15, 20 or 30 minutes for future awards or turn the limit off without spending the balance. Stories finished while the limit is off still bank their minutes for later. Each title pays once per local calendar day. Unused time carries over in `reeves-world:play-time` on this browser. Existing same-day reading access migrates once to a single 10-minute allowance. This is a local family routine, not tamper-proof parental control.
 
 Turbo Racer, Coast Rescue, Escape Rooms, Island Workshop and World Tour share the clock. It stops on pause, loss of focus, game results and menus. Press P to pause. Non-racing games also pause after 90 seconds without input. Warnings appear at one minute and 15 seconds. Reading, Math Quest, Science Lab and both Little Explorers profiles stay free.
 
