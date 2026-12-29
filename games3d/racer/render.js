@@ -1386,7 +1386,10 @@ export function createRenderer(canvas, sim, opts = {}) {
     scene.add(group);
     cars.push({ group, body, glass, head, tail, tMat, beam, flame, def, paint: def.paint, mats: [pMat, gMat, hMat, tMat], fade: 1 });
   }
-  const rivalFadeAt = (r, fx, fz) => rivalFade((r.x - camPos.x) * fx + (r.z - camPos.z) * fz);
+  const rivalFadeAt = (r, fx, fz, rx, rz) => {
+    const dx = r.x - camPos.x, dz = r.z - camPos.z;
+    return rivalFade(dx * fx + dz * fz, dx * rx + dz * rz);
+  };
 
   const wheelMesh = new THREE.InstancedMesh(carGeo.wheelGeo, wheelMat, 6 * 4);
   wheelMesh.castShadow = true; wheelMesh.frustumCulled = false;
@@ -1536,7 +1539,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     time += dt;
     skyMat.uniforms.uTime.value = time;
     const p = sim.player, ratio = clamp(p.speed / phys.TOP, 0, 1.35), boost = p.boost > 0;
-    const h = p.heading, fx = Math.sin(h), fz = Math.cos(h);
+    const h = p.heading, fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
 
     for (const ev of events || []) addEventFx(ev);
 
@@ -1545,7 +1548,7 @@ export function createRenderer(canvas, sim, opts = {}) {
       const c = isP ? p : sim.rivals[i - 1];
       const s = isP ? p.s : c.s, off = isP ? p.offset : c.offset, hd = isP ? p.heading : c.heading;
       const slope = course.slope(s);
-      const fade = isP ? 1 : rivalFadeAt(c, fx, fz);
+      const fade = isP ? 1 : rivalFadeAt(c, fx, fz, rx, rz);
       if (fade !== car.fade) {
         car.fade = fade;
         for (const m of car.mats) { m.opacity = fade; m.transparent = fade < 0.999; }
@@ -1573,7 +1576,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         const steer = isP ? p.steerAngle * 0.48 : Math.atan2(c.offset - (c.prevOffset ?? c.offset), 0.4) * 0.4;
         const spin = isP ? p.wheelSpin : c.wheelSpin;
         const lift = -Math.tan(bank) * off;
-        const fade = isP ? 1 : rivalFadeAt(c, fx, fz);
+        const fade = isP ? 1 : rivalFadeAt(c, fx, fz, rx, rz);
         for (let w = 0; w < 4; w++) {
           const [lx, lz, front] = wheelPositions[w];
           const cy = Math.cos(hd), sy = Math.sin(hd);
@@ -1632,7 +1635,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         const hd = isP ? p.heading : c.heading, cy = Math.cos(hd), sy = Math.sin(hd);
         const x = isP ? p.x : c.x, y = isP ? p.y : c.y, z = isP ? p.z : c.z;
         const b = isP ? p.brake : c.brake;
-        const hf = isP ? 1 : rivalFadeAt(c, fx, fz);
+        const hf = isP ? 1 : rivalFadeAt(c, fx, fz, rx, rz);
         for (const lx of [-0.52, 0.52]) putHalo(x + lx * cy + 2.3 * sy, y + 0.56, z - lx * sy + 2.3 * cy, 1.7 * hf, 0.75, 0.88, 1.0);
         putHalo(x - 2.35 * sy, y + 0.76, z - 2.35 * cy, (b ? 3.8 : 1.7) * hf, 1.0, b ? 0.14 : 0.07, 0.07);
       }
