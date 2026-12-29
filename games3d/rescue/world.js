@@ -1377,7 +1377,9 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
       dummy.scale.set(pulse, pulse, pulse);
       dummy.updateMatrix();
       buoys.glow.setMatrixAt(i, dummy.matrix);
-      col.set(b.hint ? "#ffd166" : (i === n - 1 && !b.hint ? "#7ef0d4" : "#ffb347"));
+      const lastPlan = !b.hint && i === planCells.length - 1;
+      const homeBuoy = lastPlan && bay && b.cell === bay.home;
+      col.set(b.hint ? "#ffd166" : (lastPlan ? "#7ef0d4" : "#ffb347"));
       buoys.body.setColorAt(i, col);
       buoys.top.setColorAt(i, col);
       buoys.glow.setColorAt(i, col);
@@ -1392,8 +1394,8 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
           uv[(base + k) * 2] = (c + (k === 1 || k === 2 ? 0.92 : 0.08)) / 6;
           uv[(base + k) * 2 + 1] = 1 - (r + (k < 2 ? 0.92 : 0.08)) / 4;
         }
-        size[base + k] = b.hint ? 0 : 3.2;
-        op[base + k] = b.hint ? 0 : 1;
+        size[base + k] = b.hint || homeBuoy ? 0 : 3.2;
+        op[base + k] = b.hint || homeBuoy ? 0 : 1;
       }
     }
     for (const k of ["body", "top", "glow"]) { buoys[k].instanceMatrix.needsUpdate = true; if (buoys[k].instanceColor) buoys[k].instanceColor.needsUpdate = true; }
