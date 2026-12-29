@@ -38,20 +38,24 @@ export function recordOf(records, track) {
     goals: raw.goals && typeof raw.goals === "object" ? raw.goals : {}
   };
 }
+const UNFINISHED_SKIP = { finish: true, podium: true, win: true, time: true, clean: true };
 export function goalsFor(track, records, live) {
   const par = par3d(track), rec = recordOf(records, track);
   const unfinished = !!(live && live.unfinished);
   return GOALS.map(g => ({
     id: g.id,
     label: typeof g.label === "function" ? g.label(par) : g.label,
-    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && g.id === "time") && g.test(live, par))
+    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && UNFINISHED_SKIP[g.id]) && g.test(live, par))
   }));
+}
+export function pauseGoalsFor(track, records, p) {
+  return goalsFor(track, records, { stars: p.stars, turboUses: p.turboUses });
 }
 export function merge3DRecord(prev, r) {
   const base = recordOf({ x: prev }, "x");
   const goals = { ...base.goals };
   const unfinished = !!r.unfinished;
-  for (const g of r.goals || []) if (g.done && !(unfinished && g.id === "time")) goals[g.id] = true;
+  for (const g of r.goals || []) if (g.done && !(unfinished && UNFINISHED_SKIP[g.id])) goals[g.id] = true;
   const time = unfinished ? null : num(r.time);
   const best3d = base.best3d == null ? time : time == null ? base.best3d : Math.min(base.best3d, time);
   return {
@@ -62,7 +66,7 @@ export function merge3DRecord(prev, r) {
     races: base.races + 1,
     stars: Math.max(base.stars, r.stars || 0),
     turboUses: Math.max(base.turboUses, r.turboUses || 0),
-    cleanRaces: base.cleanRaces + (r.conesHit === 0 ? 1 : 0),
+    cleanRaces: base.cleanRaces + (!unfinished && r.conesHit === 0 ? 1 : 0),
     medal: betterMedal(base.medal, r.medal),
     goals
   };

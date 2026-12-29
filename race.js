@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const SEG = 200, DRAW = 100, CAM = 1000, DEPTH = .84, ROAD = 2000, TOP = 13200, LENGTH = 2700, BRAKE_DECEL = TOP * .8;
+const SEG = 200, DRAW = 100, CAM = 1000, DEPTH = .84, ROAD = 2000, TOP = 13200, LENGTH = 2700, BRAKE_DECEL = TOP * .8, LAST_PUSH = 30;
 const TRACKS = {
   city: {
     name: "Neon City", emoji: "🌃", blurb: "Night streets, neon glow and tight bends.",
@@ -63,20 +63,21 @@ function goalDefs(trackId) {
   const T = TRACKS[trackId] || TRACKS.city;
   return GOALS.map(g => ({ id: g.id, label: typeof g.label === "function" ? g.label(T) : g.label }));
 }
+const UNFINISHED_SKIP = { finish: true, podium: true, win: true, time: true, clean: true };
 function goalsFor(trackId, records, live, threeD = false) {
   const T = TRACKS[trackId] || TRACKS.city, rec = recordOf(records, trackId);
   const par = threeD ? T.par3d : T.par[0], unfinished = !!(live && live.unfinished);
   return GOALS.map(g => ({
     id: g.id,
     label: g.id === "time" ? `Beat ${par} seconds` : (typeof g.label === "function" ? g.label(T) : g.label),
-    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && g.id === "time") && (g.id === "time" ? live.time <= par : g.test(live, T)))
+    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && UNFINISHED_SKIP[g.id]) && (g.id === "time" ? live.time <= par : g.test(live, T)))
   }));
 }
 function mergeRecord(prev, r) {
   const base = recordOf({ x: prev }, "x");
   const goals = { ...base.goals };
   const unfinished = !!r.unfinished;
-  for (const g of r.goals || []) if (g.done && !(unfinished && g.id === "time")) goals[g.id] = true;
+  for (const g of r.goals || []) if (g.done && !(unfinished && UNFINISHED_SKIP[g.id])) goals[g.id] = true;
   return {
     best: unfinished ? base.best : base.best == null || r.time < base.best ? r.time : base.best,
     best3d: base.best3d,
@@ -85,7 +86,7 @@ function mergeRecord(prev, r) {
     races: base.races + 1,
     stars: Math.max(base.stars, r.stars),
     turboUses: Math.max(base.turboUses, r.turboUses),
-    cleanRaces: base.cleanRaces + (r.conesHit === 0 ? 1 : 0),
+    cleanRaces: base.cleanRaces + (!unfinished && r.conesHit === 0 ? 1 : 0),
     medal: betterMedal(base.medal, r.medal),
     goals
   };
@@ -160,7 +161,8 @@ function createSim(T, segs, wins = 3) {
   const at = z => segs[clamp(Math.floor(z / SEG), 0, segs.length - 1)];
   const accel = TOP * .54;
   const cars = RIVALS.map((r, i) => ({ ...r, pace: r.pace * ease * (T.pace || 1), corner: r.corner * ease, z: r.start * SEG, x: r.x, speed: 0, boost: 0, boostCd: 0, delay: .08 + i * .04 }));
-  const p = { pos: 0, x: 0, speed: 0, steer: 0, tilt: 0, slide: false, offroad: false, boost: 0, fuel: 0, stars: 0, turboUses: 0, conesHit: 0, offroadTime: 0, topSpeed: 0, passes: 0, time: 0, wait: 3, over: false, slip: 0, cleanLine: 0, bump: 0, lastPlace: 6, place: 6 };
+  const p = { pos: 0, x: 0, speed: 0, steer: 0, tilt: 0, slide: false, offroad: false, boost: 0, fuel: 0, stars: 0, turboUses: 0, conesHit: 0, offroadTime: 0, topSpeed: 0, passes: 0, time: 0, wait: 3, over: false, unfinished: false, slip: 0, cleanLine: 0, bump: 0, lastPlace: 6, place: 6 };
+  let allRivalsAt = -1;
   const place = () => 1 + cars.filter(c => c.z > p.pos).length;
   function rivalLine(c) {
     const base = at(c.z).line;
@@ -277,10 +279,21 @@ function createSim(T, segs, wins = 3) {
       const finalPlace = place();
       p.place = finalPlace;
       ev.push({ type: "finish", place: finalPlace });
+    } else if (!p.over) {
+      if (allRivalsAt < 0 && cars.every(c => c.z >= LENGTH * SEG)) {
+        allRivalsAt = p.time;
+        ev.push({ type: "lastPush" });
+      }
+      if (allRivalsAt >= 0 && p.time - allRivalsAt >= LAST_PUSH) {
+        p.over = true; p.unfinished = true;
+        const finalPlace = place();
+        p.place = finalPlace;
+        ev.push({ type: "finish", place: finalPlace, unfinished: true });
+      }
     }
     return ev;
   }
-  return { p, cars, at, step, useTurbo, place };
+  return { p, cars, at, step, useTurbo, place, get lastPushLeft() { return allRivalsAt >= 0 && !p.over ? Math.max(0, LAST_PUSH - (p.time - allRivalsAt)) : 0; } };
 }
 
 /* ---------- procedural audio (engine + effects, no music) ---------- */
@@ -931,6 +944,7 @@ function start(root, opts = {}) {
     if (p.slide || overRatio > .12) { say("slide", "Too fast! Ease off and steer into the bend.", "warn", true); return; }
     if (needBrake) { say("brake", "Bend ahead — hold Brake to slow down!", "warn", true); return; }
     if (eventTip) { say("event:" + eventTip.text, eventTip.text, eventTip.tone, true); return; }
+    if (sim.lastPushLeft > 0) { say("lastpush", "Last push to the finish!", "good", false); return; }
     if (nearFinish) { say("finish", "Finish line ahead — full speed!", "good", false); return; }
     if (p.slip > .5 && Math.abs(cNow) < 1.2) { say("slip", "Slipstream! Stay tucked in to go faster.", "good", false); return; }
     if (Math.abs(cNow) > 1.1) {
@@ -1032,6 +1046,8 @@ function start(root, opts = {}) {
         eventTip = { text: "Rival close! Steer around them.", tone: "warn", time: .9 };
       } else if (ev.type === "pass") {
         audio.sfx("pass"); eventTip = { text: `Nice pass! You're in ${ordinal(ev.place)}.`, tone: "good", time: 1.2 };
+      } else if (ev.type === "lastPush") {
+        audio.sfx("ready"); eventTip = { text: "Last push to the finish!", tone: "good", time: 3.5 };
       } else if (ev.type === "finish") {
         finish(ev.place); return;
       }
@@ -1305,5 +1321,5 @@ function simulate(trackId, skill = 1) {
   return { place: sim.place(), time: Math.round(p.time * 10) / 10, stars: p.stars, conesHit: p.conesHit, turboUses: p.turboUses, topSpeed: Math.round(p.topSpeed / TOP * 280) };
 }
 
-window.RACE = { TRACKS, PAINT, start, goalsFor, goalDefs, recordOf, mergeRecord, commitRecord, _test: { build, createSim, cornerSpeed, simulate, TOP, SEG, LENGTH, GOALS } };
+window.RACE = { TRACKS, PAINT, start, goalsFor, goalDefs, recordOf, mergeRecord, commitRecord, _test: { build, createSim, cornerSpeed, simulate, TOP, SEG, LENGTH, GOALS, LAST_PUSH } };
 })();

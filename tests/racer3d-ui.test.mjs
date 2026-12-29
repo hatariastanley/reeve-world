@@ -47,11 +47,11 @@ test("the race uses the chosen circuit in the simulation, HUD, renderer and resu
   assert.equal(/const track = "city"/.test(main), false, "main no longer hardcodes the city track");
   assert.match(main, /createSim\(\{ track, wins, seed \}\)/, "sim is built for the chosen track");
   assert.match(main, /const nextGoal = goalsFor\(track, records\)/, "HUD goal comes from the chosen track");
-  assert.match(main, /goalsFor\(track, records, \{/, "pause goals come from the chosen track");
+  assert.match(main, /pauseGoalsFor\(track, records, p\)/, "pause goals come from the chosen track");
   assert.match(main, /finish3DResult\(track, records, live/, "the result carries its track");
   assert.match(goals, /track, place: live\.place, time,/, "the result carries its track");
   assert.equal(/const PAR = \[/.test(main), false, "the old shared 2D par list is gone");
-  assert.match(main, /import \{ goalsFor, recordOf, finish3DResult, medalFor \} from "\.\/goals\.js"/);
+  assert.match(main, /import \{ goalsFor, recordOf, finish3DResult, pauseGoalsFor, medalFor \} from "\.\/goals\.js"/);
   assert.match(hud, /\$\{course\.name\}/, "HUD shows the circuit name from the course");
   assert.equal(/Neon City/.test(hud), false, "HUD no longer hardcodes Neon City");
   assert.match(hud, /sim\.phys/, "speed and gears scale with the circuit physics");
@@ -223,4 +223,13 @@ test("the 3D HUD calls out the last push and finishes an unfinished race kindly"
   assert.match(main, /Nice try!<\/b><span>You kept going/, "the banner is kind for an unfinished race");
   assert.match(main, /function commitFinish\(\) \{[\s\S]{0,420}finish3DResult\(track, records, live/, "the result is built at commit time from the latest records");
   assert.match(main, /doneCalled = true;\s*\n\s*commitFinish\(\);/, "the delayed done callback commits the finish");
+});
+
+test("the 3D pause panel ticks only saved or certain goals and the 2D fallback calls a last push", () => {
+  assert.match(main, /hud\.renderGoals\(pauseGoalsFor\(track, records, p\)\)/, "the pause panel uses the certain-goals helper");
+  assert.match(goals, /export function pauseGoalsFor\(track, records, p\)/, "the helper is exported from goals.js");
+  assert.equal(/hud\.renderGoals\(goalsFor\(track, records, \{ place/.test(main), false, "the pause panel no longer passes place, time and cones as live facts");
+  assert.match(read("../race.js"), /ev\.type === "lastPush"\) \{\s*\n\s*audio\.sfx\("ready"\); eventTip = \{ text: "Last push to the finish!"/, "the 2D game calls out the last push");
+  assert.match(read("../race.js"), /if \(sim\.lastPushLeft > 0\) \{ say\("lastpush", "Last push to the finish!"/, "the 2D coach keeps saying last push during the window");
+  assert.match(read("../race.js"), /p\.over = true; p\.unfinished = true;/, "the 2D timeout marks the race unfinished");
 });

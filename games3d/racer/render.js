@@ -184,6 +184,14 @@ function limb(parts, p1, p2, r1, r2, c, sides = 7) {
   parts.push(paint(g, c));
 }
 
+export function releaseRenderer(renderer) {
+  try { renderer.dispose(); } catch {}
+  try {
+    const gl = renderer.getContext && renderer.getContext();
+    if (!gl || !gl.isContextLost || !gl.isContextLost()) renderer.forceContextLoss();
+  } catch {}
+}
+
 export function wheelGeometry(carGeo, qualityIdx) {
   return { player: qualityIdx === 0 ? carGeo.wheelLow : carGeo.wheelHigh, rivals: carGeo.wheelLow };
 }
@@ -2242,8 +2250,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     for (const k in T) { const v = T[k]; if (Array.isArray(v)) v.forEach(t => t.dispose && t.dispose()); else if (v && v.dispose) v.dispose(); }
     carGeo.dispose();
     if (keyLight.shadow.map) keyLight.shadow.map.dispose();
-    renderer.dispose();
-    try { renderer.forceContextLoss(); } catch {}
+    releaseRenderer(renderer);
   }
 
   return {

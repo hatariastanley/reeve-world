@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 global.window = global;
 await import("../race.js");
 await import("../progress.js");
-const { goalDefs, goalsFor, par3d, recordOf, merge3DRecord, finish3DResult, commit3DRecord } = await import("../games3d/racer/goals.js");
+const { goalDefs, goalsFor, pauseGoalsFor, par3d, recordOf, merge3DRecord, finish3DResult, commit3DRecord } = await import("../games3d/racer/goals.js");
 
 const TRACKS = ["city", "desert", "space"];
 
@@ -138,7 +138,27 @@ test("progress merge keeps the best 3D time across tabs while preserving 2D best
   assert.equal(oldNum.city.best3d, 81);
 });
 
-test("an unfinished 3D race saves no best time and no time goal but still counts as a race", () => {
+test("an unfinished 3D race awards only stars and turbo, never finish, clean or time", () => {
+  for (const track of TRACKS) {
+    const live = { place: 1, time: 40, stars: 14, turboUses: 3, conesHit: 0, unfinished: true };
+    const freshGoals = goalsFor(track, {}, live);
+    const doneIds = freshGoals.filter(g => g.done).map(g => g.id);
+    assert.deepEqual(doneIds, ["stars", "turbo"], `${track}: an unfinished race only ticks stars and turbo, even with a clean sheet and a fast clock`);
+    for (const id of ["finish", "clean", "time"]) assert.equal(freshGoals.find(g => g.id === id).done, false, `${track}: unfinished race does not award ${id}`);
+    const fresh = finish3DResult(track, {}, live, {});
+    assert.deepEqual(fresh.newGoals, ["stars", "turbo"], `${track}: new goals for an unfinished race are stars and turbo only`);
+    const freshRec = fresh.record;
+    assert.equal(freshRec.goals.finish, undefined, `${track}: finish is not saved`);
+    assert.equal(freshRec.goals.clean, undefined, `${track}: clean is not saved`);
+    assert.equal(freshRec.goals.time, undefined, `${track}: time is not saved`);
+    assert.equal(freshRec.goals.stars, true, `${track}: stars is saved`);
+    assert.equal(freshRec.goals.turbo, true, `${track}: turbo is saved`);
+    assert.equal(freshRec.cleanRaces, 0, `${track}: an unfinished race is not a clean race`);
+    assert.equal(freshRec.races, 1, `${track}: an unfinished race counts as a race`);
+  }
+});
+
+test("an unfinished 3D race keeps saved goals, saves no best time, and ignores stray finish, clean or time flags", () => {
   for (const track of TRACKS) {
     const live = { place: 6, time: 40, stars: 14, turboUses: 3, conesHit: 1, unfinished: true };
     const goals = goalsFor(track, {}, live);
@@ -156,7 +176,24 @@ test("an unfinished 3D race saves no best time and no time goal but still counts
     assert.equal(rec.medal, "silver", `${track}: an unfinished race cannot take the best medal`);
     assert.equal(rec.goals.time, undefined, `${track}: the time goal is not saved`);
     assert.equal(rec.goals.finish, true, `${track}: earlier goals are kept`);
-    assert.equal(merge3DRecord(prev, { ...result, goals: [{ id: "time", done: true }] }).goals.time, undefined, `${track}: even a stray time flag is ignored for an unfinished race`);
+    const stray = merge3DRecord(prev, { ...result, conesHit: 0, goals: [{ id: "time", done: true }, { id: "finish", done: true }, { id: "clean", done: true }, { id: "stars", done: true }] });
+    assert.equal(stray.goals.time, undefined, `${track}: even a stray time flag is ignored for an unfinished race`);
+    assert.equal(stray.goals.clean, undefined, `${track}: a stray clean flag is ignored for an unfinished race`);
+    assert.equal(stray.goals.stars, true, `${track}: a stars flag still counts for an unfinished race`);
+    assert.equal(merge3DRecord(recordOf({}, track), { ...result, conesHit: 0, goals: [{ id: "finish", done: true }, { id: "clean", done: true }] }).goals.finish, undefined, `${track}: finish is not saved from an unfinished race even without an earlier save`);
+  }
+});
+
+test("the pause panel ticks only saved goals or ones already certain mid-race", () => {
+  for (const track of TRACKS) {
+    const early = pauseGoalsFor(track, {}, { place: 1, time: 1.2, stars: 0, turboUses: 0, conesHit: 0 });
+    assert.deepEqual(early.filter(g => g.done).map(g => g.id), [], `${track}: at 1.2 s in the lead with no cones hit, nothing is ticked yet`);
+    const stars = pauseGoalsFor(track, {}, { place: 1, time: 1.2, stars: 12, turboUses: 0, conesHit: 0 });
+    assert.deepEqual(stars.filter(g => g.done).map(g => g.id), ["stars"], `${track}: collecting 12 stars is certain and ticks`);
+    const turbo = pauseGoalsFor(track, {}, { place: 1, time: 1.2, stars: 0, turboUses: 2, conesHit: 0 });
+    assert.deepEqual(turbo.filter(g => g.done).map(g => g.id), ["turbo"], `${track}: using turbo twice is certain and ticks`);
+    const saved = pauseGoalsFor(track, { [track]: { goals: { clean: true, win: true, time: true } } }, { place: 6, time: 1.2, stars: 0, turboUses: 0, conesHit: 2 });
+    assert.deepEqual(saved.filter(g => g.done).map(g => g.id).sort(), ["clean", "time", "win"], `${track}: goals saved from earlier races tick`);
   }
 });
 
