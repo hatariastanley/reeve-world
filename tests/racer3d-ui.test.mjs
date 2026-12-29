@@ -63,7 +63,7 @@ test("the race uses the chosen circuit in the simulation, HUD, renderer and resu
 test("the renderer fades rivals that sit behind the player on the chase camera", () => {
   assert.match(sim, /export const rivalFade/, "the fade curve is a pure exported helper");
   assert.match(render, /import \{ PHYS, rivalFade \} from "\.\/sim\.js"/);
-  assert.match(render, /const rivalFadeAt = r =>/, "renderer measures how far behind a rival is");
+  assert.match(render, /const rivalFadeAt = \(r, fx, fz\) => rivalFade\(\(r\.x - camPos\.x\) \* fx \+ \(r\.z - camPos\.z\) \* fz\)/, "renderer measures a rival's depth from the chase camera");
   assert.match(render, /m\.opacity = fade; m\.transparent = fade < 0\.999/, "car materials fade out");
   assert.match(render, /car\.group\.visible = fade > 0\.03/, "fully faded rivals are skipped");
   assert.match(render, /dummy\.scale\.setScalar\(fade > 0\.03 \? 1 : 0\.001\)/, "wheels and shadows fade with the body");

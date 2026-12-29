@@ -251,10 +251,11 @@ test("sim and drivers are pure, seeded, and three-free", () => {
   for (const n of POLICY_NAMES) assert.equal(typeof drivers(createSim({ track: "city", seed: 1 }))[n], "function", n);
   assert.ok(names.includes("clumsy"));
   assert.deepEqual(drivers(createSim({ track: "city", seed: 1 })).idle(), { steer: 0, brake: false, turbo: false });
-  assert.equal(rivalFade(2), 0, "a rival right on the chase camera is fully faded");
-  assert.ok(rivalFade(7) < 0.6 && rivalFade(7) > 0, "a rival close behind is mostly faded");
-  assert.equal(rivalFade(11), 1, "a rival further behind is fully visible");
-  assert.ok(rivalFade(5) <= rivalFade(8) && rivalFade(8) <= rivalFade(10), "fade grows with distance behind");
+  assert.equal(rivalFade(0.5), 0, "a rival right in front of the chase camera is fully faded");
+  assert.equal(rivalFade(-3), 0, "a rival behind the camera is hidden");
+  assert.ok(rivalFade(4) > 0.2 && rivalFade(4) < 0.8, "a rival close behind is partly faded");
+  assert.equal(rivalFade(6.5), 1, "a rival beyond the near zone is fully visible");
+  assert.ok(rivalFade(3) <= rivalFade(4) && rivalFade(4) <= rivalFade(5.5), "fade grows with camera depth");
   const e = createSim({ track: "city", seed: 1 });
   assert.equal(e.phys.TOP, PHYS.TOP);
 });

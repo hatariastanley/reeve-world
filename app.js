@@ -241,7 +241,7 @@ const kindergartenRow = () => `<a class="app app-kinder" href="explore/">
   <span class="get">Open</span>
 </a>`;
 const spotlight = (id,title,goal) => `<button class="app spotlight ${id}-cover" data-do="app" data-id="${id}">
-  <img src="icons/${id}-cover.svg" alt=""><span><b>${title}</b>${goal}</span><strong>${locked() ? "Locked" : "Play"}</strong></button>`;
+  <img src="icons/${id}-cover.webp" alt=""><span><b>${title}</b>${goal}</span><strong>${locked() ? "Locked" : "Play"}</strong></button>`;
 function home() {
   run = null;
   const { s } = picks(2)[0];

@@ -7,6 +7,7 @@ import { PHYS, rivalFade } from "./sim.js";
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const mix = (a, b, t) => a + (b - a) * t;
 const wrapAngle = a => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
+const wrapDelta = (d, L) => { d %= L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; };
 
 const PAINT = { red: "#ff3b3b", blue: "#2f8bff", green: "#38c95c", gold: "#ffc531", violet: "#b26bff", teal: "#23e6d5" };
 const QUALITY = [
@@ -102,15 +103,15 @@ const SKY_FRAG = {
 
 const THEMES = {
   city: {
-    exposure: 1.08, fog: [0x1a1038, 0.0036], hemi: [0x6a5ee0, 0x160e2c, 0.72],
+    exposure: 1.1, fog: [0x1a1038, 0.0034], hemi: [0x6a5ee0, 0x181030, 0.84],
     key: { color: 0xa9bcff, intensity: 1.35, pos: [-35, 70, 42], off: [6, 0, 0], shadow: 26, far: 190 },
     rim: { color: 0x9fb6ff, intensity: 1.0, pos: [-26, 18, 8], off: [12, 0.7, 8] },
     carLight: [0xffd9b0, 48, 34],
     env: 1.0,
-    road: { rough: 0.3, metal: 0.55, env: 1.7, tint: [0.92, 0.95, 1.12], wet: true },
+    road: { rough: 0.34, metal: 0.5, env: 1.6, tint: [1.1, 1.14, 1.34], wet: true, emissive: 0x16143a, ei: 0.55 },
     kerb: { cols: [[0.95, 0.9, 0.98], [0.92, 0.13, 0.2]], mat: { rough: 0.48, metal: 0.2, emissive: 0x2a0f22, ei: 0.5, env: 0.7 } },
     runoff: { cols: [[0.13, 0.72, 0.76, 1.15], [0.09, 0.55, 0.6, 0.9]], mat: { rough: 0.7, metal: 0.25, env: 0.5 }, stripe: 8 },
-    ground: { near: [0.062, 0.056, 0.12], far: [0.03, 0.026, 0.062], rough: 0.95, metal: 0.05, env: 0.25, drop: 0.07, und: 0.5, v: 0.22 },
+    ground: { near: [0.08, 0.072, 0.15], far: [0.036, 0.03, 0.075], rough: 0.95, metal: 0.05, env: 0.25, drop: 0.07, und: 0.5, v: 0.22 },
     wall: { cols: [[0.12, 0.13, 0.24], [0.2, 0.21, 0.34]], mat: { rough: 0.55, metal: 0.45, env: 0.8 }, neon: [[0.24, 1.25, 1.4], [1.4, 0.3, 0.92]] },
     guide: [0.14, 0.8, 1.0], guideOp: 0.34,
     mark: { white: [0.92, 0.94, 1.0], dim: [0.64, 0.68, 0.86] },
@@ -123,7 +124,7 @@ const THEMES = {
     rim: { color: 0xffb070, intensity: 0.55, pos: [10, 12, -14], off: [0, 0.7, 0] },
     carLight: [0xffe2b8, 8, 26],
     env: 0.55,
-    road: { rough: 0.82, metal: 0.06, env: 0.45, tint: [1.06, 1.0, 0.96], wet: false },
+    road: { rough: 0.82, metal: 0.06, env: 0.45, tint: [1.06, 1.0, 0.96], wet: false, emissive: 0x1c140e, ei: 0.32 },
     kerb: { cols: [[0.96, 0.92, 0.84], [0.78, 0.18, 0.14]], mat: { rough: 0.7, metal: 0.05, emissive: 0x000000, ei: 0, env: 0.3 } },
     runoff: { cols: [[0.66, 0.44, 0.28, 1.2], [0.5, 0.33, 0.22, 0.95]], mat: { rough: 0.95, metal: 0.02, env: 0.2 }, stripe: 10 },
     ground: { near: [0.78, 0.5, 0.27], far: [0.62, 0.36, 0.22], rough: 0.96, metal: 0.02, env: 0.18, drop: 0.055, und: 2.6, v: 0.16 },
@@ -139,7 +140,7 @@ const THEMES = {
     rim: { color: 0x33f0ff, intensity: 0.95, pos: [-22, 14, 6], off: [10, 0.7, 6] },
     carLight: [0xa8e0ff, 22, 28],
     env: 0.85,
-    road: { rough: 0.42, metal: 0.5, env: 1.25, tint: [0.72, 0.72, 1.1], wet: false },
+    road: { rough: 0.42, metal: 0.5, env: 1.25, tint: [0.8, 0.8, 1.18], wet: false, emissive: 0x14123a, ei: 0.45 },
     kerb: { cols: [[0.95, 0.98, 1.0], [0.1, 0.85, 1.0]], mat: { rough: 0.4, metal: 0.35, emissive: 0x062a3a, ei: 0.9, env: 0.7 } },
     runoff: { cols: [[0.16, 0.14, 0.42, 0.7], [0.1, 0.09, 0.3, 0.55]], mat: { rough: 0.6, metal: 0.4, env: 0.6 }, stripe: 8 },
     ground: { near: [0.19, 0.18, 0.3], far: [0.08, 0.075, 0.15], rough: 0.95, metal: 0.05, env: 0.3, drop: 0.05, und: 1.5, v: 0.24 },
@@ -326,7 +327,8 @@ export function createRenderer(canvas, sim, opts = {}) {
   /* ---------- road ---------- */
   const roadMat = new THREE.MeshStandardMaterial({
     map: T.asphalt, vertexColors: true, roughness: TH.road.rough, metalness: TH.road.metal,
-    roughnessMap: T.rough, envMapIntensity: TH.road.env, color: 0xffffff
+    roughnessMap: T.rough, envMapIntensity: TH.road.env, color: 0xffffff,
+    emissive: TH.road.emissive, emissiveIntensity: TH.road.ei, emissiveMap: T.asphalt
   });
   {
     const g = ribbonGeo(
@@ -1379,7 +1381,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     scene.add(group);
     cars.push({ group, body, glass, head, tail, tMat, beam, flame, def, paint: def.paint, mats: [pMat, gMat, hMat, tMat], fade: 1 });
   }
-  const rivalFadeAt = r => { const d = wrapDelta(r.s - sim.player.s, L); return d < 0 ? rivalFade(-d) : 1; };
+  const rivalFadeAt = (r, fx, fz) => rivalFade((r.x - camPos.x) * fx + (r.z - camPos.z) * fz);
 
   const wheelMesh = new THREE.InstancedMesh(carGeo.wheelGeo, wheelMat, 6 * 4);
   wheelMesh.castShadow = true; wheelMesh.frustumCulled = false;
@@ -1538,7 +1540,7 @@ export function createRenderer(canvas, sim, opts = {}) {
       const c = isP ? p : sim.rivals[i - 1];
       const s = isP ? p.s : c.s, off = isP ? p.offset : c.offset, hd = isP ? p.heading : c.heading;
       const slope = course.slope(s);
-      const fade = isP ? 1 : rivalFadeAt(c);
+      const fade = isP ? 1 : rivalFadeAt(c, fx, fz);
       if (fade !== car.fade) {
         car.fade = fade;
         for (const m of car.mats) { m.opacity = fade; m.transparent = fade < 0.999; }
@@ -1566,7 +1568,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         const steer = isP ? p.steerAngle * 0.48 : Math.atan2(c.offset - (c.prevOffset ?? c.offset), 0.4) * 0.4;
         const spin = isP ? p.wheelSpin : c.wheelSpin;
         const lift = -Math.tan(bank) * off;
-        const fade = isP ? 1 : rivalFadeAt(c);
+        const fade = isP ? 1 : rivalFadeAt(c, fx, fz);
         for (let w = 0; w < 4; w++) {
           const [lx, lz, front] = wheelPositions[w];
           const cy = Math.cos(hd), sy = Math.sin(hd);
@@ -1625,7 +1627,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         const hd = isP ? p.heading : c.heading, cy = Math.cos(hd), sy = Math.sin(hd);
         const x = isP ? p.x : c.x, y = isP ? p.y : c.y, z = isP ? p.z : c.z;
         const b = isP ? p.brake : c.brake;
-        const hf = isP ? 1 : rivalFadeAt(c);
+        const hf = isP ? 1 : rivalFadeAt(c, fx, fz);
         for (const lx of [-0.52, 0.52]) putHalo(x + lx * cy + 2.3 * sy, y + 0.56, z - lx * sy + 2.3 * cy, 1.7 * hf, 0.75, 0.88, 1.0);
         putHalo(x - 2.35 * sy, y + 0.76, z - 2.35 * cy, (b ? 3.8 : 1.7) * hf, 1.0, b ? 0.14 : 0.07, 0.07);
       }
@@ -1687,11 +1689,12 @@ export function createRenderer(canvas, sim, opts = {}) {
         desiredPos = tmp2.set(p.x + Math.sin(ang) * 8.5, p.y + 2.6 + finishT * 0.2, p.z + Math.cos(ang) * 8.5);
         desiredLook = new THREE.Vector3(p.x, p.y + 0.8, p.z);
       } else {
+        const th = course.heading(p.s), tfx = Math.sin(th), tfz = Math.cos(th);
         desiredPos = tmp2.set(p.x - fx * targetDist, p.y + targetHeight, p.z - fz * targetDist);
-        desiredLook = new THREE.Vector3(p.x + fx * (6.0 + ratio * 4.5), p.y + 0.95, p.z + fz * (6.0 + ratio * 4.5));
+        desiredLook = new THREE.Vector3(p.x + tfx * (6.0 + ratio * 4.5), p.y + 0.95, p.z + tfz * (6.0 + ratio * 4.5));
       }
       if (!camInit) { camPos.copy(desiredPos); camLook.copy(desiredLook); camInit = true; }
-      const k = 1 - Math.exp(-dt * (p.wait > 0 ? 3.2 : p.over ? 2.5 : 7.5));
+      const k = 1 - Math.exp(-dt * (p.wait > 0 ? 3.2 : p.over ? 2.5 : 10.5));
       camPos.lerp(desiredPos, k);
       camLook.lerp(desiredLook, 1 - Math.exp(-dt * 9));
       shake = Math.max(0, shake - dt * 2.6);

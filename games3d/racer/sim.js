@@ -623,7 +623,7 @@ export function createSim({ track = "city", wins = 0, seed = 1 } = {}) {
   return sim;
 }
 
-export const rivalFade = back => { const t = clamp((back - 4.5) / 6.5, 0, 1); return t * t * (3 - 2 * t); };
+export const rivalFade = depth => { const t = clamp((depth - 2.5) / 3.5, 0, 1); return t * t * (3 - 2 * t); };
 export const PHYS = { TOP, BRAKE, GRIP, ENGINE, MAX_STEER, WHEELBASE, STARS_PER_TURBO, COUNTDOWN, START_S, SUB };
 export { TRACKS, STARS_PER_TURBO, LAPS };
 const LAPS = TRACKS.city.laps;

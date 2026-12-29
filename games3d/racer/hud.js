@@ -44,6 +44,19 @@ const CSS = `
 .r3-finish span{font-size:.95rem;color:#fff}
 .r3-pausebtn{position:absolute;right:10px;top:136px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(9,7,26,.78);color:#fff;font-size:.9rem;pointer-events:auto;cursor:pointer;display:grid;place-items:center;padding:0}
 .r3-touch{display:none}
+@media (max-width:620px){
+  .r3-tl{gap:3px;left:8px;top:8px}
+  .r3-pill{font-size:.72rem;padding:2px 8px}
+  .r3-pos{font-size:.82rem}
+  .r3-goal{left:auto;right:8px;top:8px;transform:none;max-width:54%;align-items:flex-end;text-align:right}
+  .r3-goal b{font-size:.54rem;padding:2px 7px}
+  .r3-goal span{font-size:.68rem;padding:2px 7px}
+  .r3-tr{display:none}
+  .r3-count{font-size:4rem}
+  .r3-finish b{font-size:2rem}
+  .r3-finish span{font-size:.8rem}
+  .r3-card{padding:12px 14px}
+}
 @media (pointer:coarse){
   .r3-touch{display:block}
   .r3-pad{position:absolute;width:60px;height:60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(9,7,26,.55);color:#fff;font:900 1.3rem Nunito,sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;display:grid;place-items:center;padding:0}
