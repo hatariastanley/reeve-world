@@ -106,6 +106,19 @@ test("best fuel and best stars are preserved across replays", () => {
   assert.equal(saves, 3);
 });
 
+test("hint previews show the boat and at most the next three moves", () => {
+  const { hintPreview } = _test;
+  for (let i = 0; i < 4; i++) {
+    const bay = chart(i);
+    const r = bay.route(bay.home, bay.targets);
+    const preview = hintPreview(bay.home, r.path);
+    assert.deepEqual(preview, [bay.home, ...r.path.slice(0, 3)]);
+    assert.ok(preview.length <= 4);
+  }
+  assert.deepEqual(hintPreview(0, [1, 2]), [0, 1, 2]);
+  assert.deepEqual(hintPreview(0, []), [0]);
+});
+
 test("every bay has matching theme and mission metadata", () => {
   assert.equal(_test.meta.length, 4);
   for (let i = 0; i < 4; i++) {

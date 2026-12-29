@@ -73,6 +73,9 @@ const THEMES = {
 function starsFor(spent, best) {
   return spent <= best ? 3 : spent <= best + 2 ? 2 : 1;
 }
+function hintPreview(pos, path) {
+  return [pos, ...path.slice(0, 3)];
+}
 function recordResult(db, level, spent, save) {
   if (!Array.isArray(db.rescues)) db.rescues = [];
   if (!Array.isArray(db.rescueStars)) db.rescueStars = [];
@@ -836,7 +839,7 @@ function start(root, db, save, onActive) {
     const possible = bay.route(s.pos, s.pending) || { fuel: 0, path: [] };
     const message = done ? `Crew safe! You used ${spent} fuel. ${spent === bay.best ? "That’s the most efficient route!" : `Can you do it in ${bay.best}?`}`
       : possible.fuel > s.fuel ? `You need at least ${possible.fuel} more fuel to finish from here. Undo a move or restart.`
-      : hint != null ? `Steer to ${coord(hint)}. The shortest route from here costs ${possible.fuel} fuel.`
+      : hint != null ? `Steer to ${coord(hint)}. The best finish from here needs ${possible.fuel} fuel.`
       : s.pending.length ? `Pick up ${s.pending.length === 1 ? "the last swimmer" : `all ${s.pending.length} swimmers`}, then return to base ${coord(bay.home)}.` : `Everyone aboard! Return to ${coord(bay.home)}.`;
     hud.kicker.textContent = `Mission ${level + 1} of ${bays.length} · ${meta.tag}`;
     hud.title.textContent = bay.name;
@@ -937,7 +940,7 @@ function start(root, db, save, onActive) {
     if (!running) return;
     const s = log.at(-1), r = bay.route(s.pos, s.pending);
     if (!r || !r.path.length) return;
-    hint = r.path[0]; hintPath = [s.pos, ...r.path]; usedHint = true;
+    hint = r.path[0]; hintPath = hintPreview(s.pos, r.path); usedHint = true;
     audio.sfx.hint();
     update();
   }
@@ -1062,5 +1065,5 @@ function start(root, db, save, onActive) {
     notify(false);
   };
 }
-window.RESCUE = { start, chart, _test: { starsFor, recordResult, themes: THEMES, meta: BAY_META } };
+window.RESCUE = { start, chart, _test: { starsFor, recordResult, hintPreview, themes: THEMES, meta: BAY_META } };
 })();
