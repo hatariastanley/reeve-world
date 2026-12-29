@@ -1,8 +1,15 @@
 export function createAudio(enabled) {
-  let ac = null, master, engGain, engFilter, osc1, osc2, osc3, windGain, windFilter, tireGain, tireFilter, boostGain, boostFilter, noiseBuf, sources = [], closed = false, paused = false, muted = !enabled;
+  let ac = null, master, engGain, engFilter, osc1, osc2, osc3, windGain, windFilter, tireGain, tireFilter, boostGain, boostFilter, noiseBuf, sources = [], closed = false, paused = false, muted = !enabled, gesture = false, lastResume = -1e9;
+  function tryResume() {
+    if (!ac || ac.state !== "suspended" || paused) return;
+    const now = performance.now();
+    if (now - lastResume < 350) return;
+    lastResume = now;
+    ac.resume().catch(() => {});
+  }
   function ensure() {
-    if (muted || closed) return null;
-    if (ac) { if (ac.state === "suspended" && !paused) ac.resume().catch(() => {}); return ac; }
+    if (muted || closed || !gesture) return null;
+    if (ac) { tryResume(); return ac; }
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -97,7 +104,7 @@ export function createAudio(enabled) {
     try {
       master.gain.setTargetAtTime(p ? 0 : 0.5, ac.currentTime, 0.04);
       if (p) { if (ac.state === "running") ac.suspend().catch(() => {}); }
-      else { if (ac.state === "suspended") ac.resume().catch(() => {}); }
+      else if (gesture) tryResume();
     } catch {}
   }
   function close() {
@@ -108,5 +115,6 @@ export function createAudio(enabled) {
       if (ac) { ac.close().catch(() => {}); ac = null; }
     } catch {}
   }
-  return { ensure, sfx, update, setPaused, close };
+  function unlock() { gesture = true; return ensure(); }
+  return { ensure, unlock, sfx, update, setPaused, close };
 }

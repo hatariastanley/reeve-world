@@ -22,6 +22,8 @@ To run it locally: `python3 -m http.server` and open http://localhost:8000.
 
 `games3d/loader.js` is a classic script that exposes `window.GAMES3D`. It loads `games3d/racer/main.js` or `games3d/rescue/main.js` on demand and falls back to the 2D game if WebGL2 is missing, loading fails or takes longer than 25 seconds. Nothing under `games3d/` is requested until a game opens.
 
+Turbo Racer 3D draws and synthesises everything itself; `games3d/racer/ASSETS.md` lists each asset with its source, author and licence.
+
 `games3d/vendor/three.min.js` is one minified ES module built from `three@0.188.0` with `GLTFLoader`, `mergeGeometries`, `mergeVertices`, `Sky` and `RoomEnvironment`. Its MIT licence is in `games3d/vendor/THREE-LICENSE.txt`. Rebuild it outside the repository with:
 
 ```sh

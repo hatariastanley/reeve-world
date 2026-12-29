@@ -50,7 +50,7 @@ function mergeRecord(prev, r) {
 }
 
 export async function start(root, args = {}) {
-  const track = args.track === "city" || !args.track ? "city" : "city";
+  const track = "city";
   const sound = args.sound !== false;
   const done = typeof args.done === "function" ? args.done : null;
   const onActive = typeof args.onActive === "function" ? args.onActive : null;
@@ -62,6 +62,7 @@ export async function start(root, args = {}) {
   const sim = createSim({ track, wins, seed });
   const p = sim.player;
   const audio = createAudio(sound);
+  if (root) root.innerHTML = "";
   const hud = createHud(root, sim, { paint: args.paint });
   const canvas = hud.canvas;
   let renderer;
@@ -181,7 +182,7 @@ export async function start(root, args = {}) {
     const k = e.key;
     if (k === "p" || k === "P" || k === "Escape") { if (e.repeat) return; e.preventDefault(); pause(!paused); return; }
     if (paused) { if (k === "Enter" || k === " ") { e.preventDefault(); pause(false); } return; }
-    if (sound) audio.ensure();
+    audio.unlock();
     if (k === "ArrowLeft" || k === "a" || k === "A") { keys.l = true; e.preventDefault(); return; }
     if (k === "ArrowRight" || k === "d" || k === "D") { keys.r = true; e.preventDefault(); return; }
     if (k === "ArrowDown" || k === "s" || k === "S") { keys.brake = true; e.preventDefault(); return; }
@@ -196,7 +197,7 @@ export async function start(root, args = {}) {
   });
   on(canvas, "pointerdown", e => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (sound) audio.ensure();
+    audio.unlock();
     drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.steer = 0; drag.brake = false; drag.active = true;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
     e.preventDefault();
@@ -219,7 +220,7 @@ export async function start(root, args = {}) {
       pad.classList.toggle("down", v);
     };
     on(pad, "contextmenu", e => e.preventDefault());
-    on(pad, "pointerdown", e => { e.preventDefault(); if (sound) audio.ensure(); try { pad.setPointerCapture(e.pointerId); } catch {} set(true); });
+    on(pad, "pointerdown", e => { e.preventDefault(); audio.unlock(); try { pad.setPointerCapture(e.pointerId); } catch {} set(true); });
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) on(pad, t, () => set(false));
     on(pad, "click", e => { if (e.detail === 0) { set(true); setTimeout(() => { if (!stopped) set(false); }, 240); } });
   });
@@ -276,6 +277,7 @@ export async function start(root, args = {}) {
     if (stopped) return;
     stopped = true;
     setActive(false);
+    try { if (window.__racerStats === statsObj) delete window.__racerStats; } catch {}
     cancelAnimationFrame(raf); raf = 0;
     for (const f of cleanups) { try { f(); } catch {} }
     cleanups.length = 0;
@@ -290,7 +292,6 @@ export async function start(root, args = {}) {
 
   resize();
   requestAnimationFrame(() => { if (!stopped) resize(); });
-  if (sound) audio.ensure();
   raf = requestAnimationFrame(loop);
   return stop;
 }

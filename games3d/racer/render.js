@@ -30,7 +30,7 @@ export function createRenderer(canvas, sim, opts = {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const gl = renderer.getContext();
   const dbg = gl.getExtension("WEBGL_debug_renderer_info");
   const glRenderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
@@ -228,17 +228,45 @@ export function createRenderer(canvas, sim, opts = {}) {
       scene.add(new THREE.Mesh(g, runMat));
     }
     const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.25 });
-    for (const side of [-1, 1]) {
-      const g = ribbonGeo(
-        s => side * (course.halfWidth(s) + 3.6), s => side * (course.halfWidth(s) + 95),
-        s => -0.02, s => -3.5,
-        (s, off) => {
-          const d = clamp((Math.abs(off) - course.halfWidth(s)) / 60, 0, 1);
-          return [0.032 - 0.018 * d, 0.028 - 0.015 * d, 0.068 - 0.03 * d];
-        },
-        (s, u) => [u, s / 20], 4, side > 0
-      );
-      scene.add(new THREE.Mesh(g, groundMat));
+    {
+      let gx0 = Infinity, gx1 = -Infinity, gz0 = Infinity, gz1 = -Infinity;
+      for (let i = 0; i < N; i++) { gx0 = Math.min(gx0, S.xs[i]); gx1 = Math.max(gx1, S.xs[i]); gz0 = Math.min(gz0, S.zs[i]); gz1 = Math.max(gz1, S.zs[i]); }
+      const margin = 150, cell = 8;
+      gx0 -= margin; gx1 += margin; gz0 -= margin; gz1 += margin;
+      const nx = Math.ceil((gx1 - gx0) / cell), nz = Math.ceil((gz1 - gz0) / cell);
+      const pos = [], colr = [], idx = [];
+      const gr = rng(7731);
+      for (let iz = 0; iz <= nz; iz++) {
+        for (let ix = 0; ix <= nx; ix++) {
+          const x = gx0 + ix * cell, z = gz0 + iz * cell;
+          let bd = Infinity, by = 0, low = Infinity;
+          for (let k = 0; k < N; k += 2) {
+            const dx = x - S.xs[k], dz = z - S.zs[k], d2 = dx * dx + dz * dz;
+            if (d2 < bd) { bd = d2; by = S.ys[k]; }
+            if (d2 < 196) { const lim = S.ys[k] - 0.12; if (lim < low) low = lim; }
+          }
+          const d = Math.sqrt(bd);
+          let y = by - 0.12 - 0.08 * clamp(d - 12, 0, 30);
+          if (low < y) y = low;
+          pos.push(x, y, z);
+          const t = clamp((d - 12) / 70, 0, 1), v = 0.88 + gr() * 0.24;
+          colr.push((0.036 - 0.02 * t) * v, (0.031 - 0.017 * t) * v, (0.072 - 0.032 * t) * v);
+        }
+      }
+      for (let iz = 0; iz < nz; iz++) {
+        for (let ix = 0; ix < nx; ix++) {
+          const a = iz * (nx + 1) + ix, b = a + 1, c = a + nx + 1, d = c + 1;
+          idx.push(a, c, b, b, c, d);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const terrain = new THREE.Mesh(g, groundMat);
+      terrain.receiveShadow = true;
+      scene.add(terrain);
     }
     const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.45, envMapIntensity: 0.8, side: THREE.DoubleSide });
     const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
@@ -323,8 +351,8 @@ export function createRenderer(canvas, sim, opts = {}) {
   const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, toneMapped: false });
   const coneMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    uniforms: { uColor: { value: new THREE.Color(0xffc98a) }, uOpacity: { value: 0.075 } },
-    vertexShader: `varying float vT; varying vec3 vN; varying vec3 vV; void main(){ vT = clamp(0.5 - position.y / 7.2, 0.0, 1.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    uniforms: { uColor: { value: new THREE.Color(0xffc98a) }, uOpacity: { value: 0.1 } },
+    vertexShader: `attribute float aT; varying float vT; varying vec3 vN; varying vec3 vV; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vT; varying vec3 vN; varying vec3 vV; uniform vec3 uColor; uniform float uOpacity;
       void main(){ float rim = 1.0 - abs(dot(normalize(vN), normalize(vV))); float a = (1.0 - vT) * (0.28 + 0.72 * rim) * uOpacity; gl_FragColor = vec4(uColor * (0.5 + 0.8 * (1.0 - vT)), a); }`
   });
@@ -353,8 +381,11 @@ export function createRenderer(canvas, sim, opts = {}) {
       const hx = base.x + Math.sin(rot) * -2.05, hz = base.z + Math.cos(rot) * -2.05, hy = base.y + 7.3;
       dummy.position.set(hx, hy, hz); dummy.rotation.set(0, rot, 0); dummy.updateMatrix();
       headMesh.setMatrixAt(i, dummy.matrix);
-      const cg = new THREE.ConeGeometry(3.7, 7.2, 14, 1, true);
-      cg.translate(0, 3.6, 0);
+      const cg = new THREE.ConeGeometry(3.5, 7.1, 14, 1, true);
+      const cp = cg.attributes.position, ct = new Float32Array(cp.count);
+      for (let k = 0; k < cp.count; k++) ct[k] = clamp((3.55 - cp.getY(k)) / 7.1, 0, 1);
+      cg.setAttribute("aT", new THREE.BufferAttribute(ct, 1));
+      cg.translate(0, -3.55, 0);
       const m = new THREE.Matrix4().makeTranslation(hx, hy - 0.1, hz);
       cg.applyMatrix4(m);
       coneParts.push(cg);
@@ -558,7 +589,14 @@ export function createRenderer(canvas, sim, opts = {}) {
   const nearB = [], midB = [], farB = [];
   {
     const r = rng(20261), placed = [];
-    const fits = (x, z, rad) => { for (const b of placed) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz < (rad + b.r + 1.2) * (rad + b.r + 1.2)) return false; } return true; };
+    const fits = (x, z, rad) => {
+      for (let k = 0; k < N; k += 2) {
+        const dx = x - S.xs[k], dz = z - S.zs[k], lim = rad + S.halfW[k] + 6.5;
+        if (dx * dx + dz * dz < lim * lim) return false;
+      }
+      for (const b of placed) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz < (rad + b.r + 1.2) * (rad + b.r + 1.2)) return false; }
+      return true;
+    };
     for (let s = 8; s < L - 10; s += 28) {
       for (const side of [-1, 1]) {
         if (r() < 0.1) continue;
@@ -586,7 +624,7 @@ export function createRenderer(canvas, sim, opts = {}) {
       for (let k = 0; k < N; k += 12) if (Math.hypot(x - S.xs[k], z - S.zs[k]) < 90) { clear = false; break; }
       if (!clear || !fits(x, z, rr)) continue;
       placed.push({ x, z, r: rr });
-      farB.push({ x, y: 2 + h / 2, z, dx, h, dz, rot: r() * 0.5 });
+      farB.push({ x, y: h / 2 - 4, z, dx, h: h + 8, dz, rot: r() * 0.5 });
     }
   }
   const nearMesh = buildBuildingSet(nearB, 11), midMesh = buildBuildingSet(midB, 12), farMesh = buildBuildingSet(farB, 13);
@@ -817,7 +855,7 @@ export function createRenderer(canvas, sim, opts = {}) {
 
   /* ---------- render loop helpers ---------- */
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let camInit = false, time = 0, finishT = 0, frameAcc = 0, frameN = 0, cooldown = 0, goodStreak = 0, countdownLights = -1;
+  let camInit = false, time = 0, finishT = 0, frameAcc = 0, frameN = 0, cooldown = 0, goodStreak = 0, countdownLights = -1, lastFrameT = 0;
   let shake = 0;
 
   function carPose(obj, s, offset, heading, slope, yLift = 0) {
@@ -847,7 +885,7 @@ export function createRenderer(canvas, sim, opts = {}) {
     }
   }
 
-  function update(dt, events, paused) {
+  function update(dt, events, paused, real = 0) {
     time += dt;
     skyMat.uniforms.uTime.value = time;
     const p = sim.player, ratio = clamp(p.speed / PHYS.TOP, 0, 1.35), boost = p.boost > 0;
@@ -1039,9 +1077,9 @@ export function createRenderer(canvas, sim, opts = {}) {
     }
 
     // adaptive quality
-    if (dt > 0 && !paused) {
-      frameAcc += dt; frameN++; cooldown -= dt;
-      if (frameN >= 60) {
+    if (real > 0 && !paused) {
+      frameAcc += real; frameN++; cooldown -= real;
+      if (frameN >= 24 || frameAcc >= 0.75) {
         const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
         state.fps = Math.round(1 / Math.max(0.001, avg));
         if (cooldown <= 0) {
@@ -1054,7 +1092,11 @@ export function createRenderer(canvas, sim, opts = {}) {
   }
 
   function render(dt, events, paused) {
-    update(dt, events, paused);
+    const now = performance.now();
+    let real = lastFrameT ? (now - lastFrameT) / 1000 : 0;
+    if (real > 2) real = 0;
+    lastFrameT = now;
+    update(dt, events, paused, real);
     renderer.render(scene, camera);
     state.calls = renderer.info.render.calls;
     state.triangles = renderer.info.render.triangles;
