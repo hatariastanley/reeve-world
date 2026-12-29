@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.min.js";
 import { cellCenter, islandInfo, islandRadius, waveHeight, waveSlope, roughAt, SIM_CONST } from "./sim.js";
+import { harbourLayout } from "./harbour.js";
 
 const { CELL, WAVES } = SIM_CONST;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -341,10 +342,10 @@ function numberAtlas() {
     const col = (n - 1) % 6, row = Math.floor((n - 1) / 6);
     const cx = col * 80 + 40, cy = row * 80 + 40;
     ctx.fillStyle = "#ffd166";
-    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, 7); ctx.fill();
-    ctx.lineWidth = 6; ctx.strokeStyle = "#082033"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 35, 0, 7); ctx.fill();
+    ctx.lineWidth = 5.5; ctx.strokeStyle = "#082033"; ctx.stroke();
     ctx.fillStyle = "#082033";
-    ctx.font = "900 50px Nunito, system-ui, sans-serif";
+    ctx.font = "900 54px Nunito, system-ui, sans-serif";
     ctx.fillText(String(n), cx, cy + 3);
   }
   const t = new THREE.CanvasTexture(c);
@@ -762,7 +763,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
   const fill = new THREE.DirectionalLight(0xffffff, 0.6);
   scene.add(fill);
   scene.add(fill.target);
-  const search = new THREE.SpotLight(0xfff2c8, 0, 120, 0.4, 0.75, 1.0);
+  const search = new THREE.SpotLight(0xfff2c8, 0, 120, 0.36, 0.75, 1.0);
   scene.add(search);
   scene.add(search.target);
   const harbourLight = new THREE.PointLight(0xffd28a, 0, 90, 1.5);
@@ -1186,44 +1187,47 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
   }
 
   function buildHarbour(level, bay, th, baseParts, detailParts, highParts, emParts) {
-    const home = cellCenter(bay.home);
-    const px = home.x + 17, pz0 = home.z + 6;
+    const layout = harbourLayout(bay.home);
+    const home = layout.home;
+    const px = layout.pier.x, pzS = layout.pier.z0, pzN = layout.pier.z1;
+    const pierLen = pzS - pzN, nPlanks = 6, step = pierLen / nPlanks;
     harbourSolids = [];
-    pierSeg = { x: px, z0: pz0 + 3, z1: pz0 - 29, r: 4.2 };
-    for (let i = 0; i < 11; i++) {
-      const z = pz0 - i * 2.95;
-      detailParts.push(box(2.9, 0.2, 2.55, px, 1.25, z, i % 2 ? "#9b7a52" : "#8a6b46"));
-      detailParts.push(box(3.0, 0.08, 0.12, px, 1.36, z + 1.28, "#5e4930"));
+    pierSeg = { x: px, z0: pzS, z1: pzN, r: 4.2 };
+    for (let i = 0; i < nPlanks; i++) {
+      const z = pzS - (i + 0.5) * step;
+      detailParts.push(box(2.9, 0.2, step * 0.88, px, 1.25, z, i % 2 ? "#9b7a52" : "#8a6b46"));
+      detailParts.push(box(3.0, 0.08, 0.12, px, 1.36, z + step * 0.44, "#5e4930"));
     }
-    for (let i = 0; i < 6; i++) {
-      const z = pz0 - i * 6.0;
+    const postZ = [0, 1, 2, 3].map(i => lerp(pzS - 0.8, pzN + 0.8, i / 3));
+    for (let i = 0; i < postZ.length; i++) {
+      const z = postZ[i];
       for (const s of [-1.45, 1.45]) {
         detailParts.push(cyl(0.2, 0.26, 4.4, 7, px + s, 0.5, z, "#5d452c"));
         detailParts.push(cyl(0.26, 0.26, 0.18, 7, px + s, 2.72, z, "#3d2f20"));
       }
       detailParts.push(box(2.9, 0.14, 0.14, px, 2.15, z, "#6b5236"));
-      if (i < 5) {
+      if (i < postZ.length - 1) {
         detailParts.push(cyl(0.07, 0.09, 2.6, 6, px + 1.45, 2.9, z, "#343b42"));
         detailParts.push(box(0.5, 0.16, 0.5, px + 1.45, 4.24, z, "#343b42"));
         emParts.push(cyl(0.24, 0.28, 0.42, 10, px + 1.45, 4.04, z, "#ffe2a0"));
-        addGlow(px + 1.45, 4.04, z, "#ffd28a", 2.4, { day: 0.06, dawn: 0.5, storm: 0.65, night: 1.0 });
+        addGlow(px + 1.45, 4.04, z, "#ffd28a", 2.0, { day: 0.06, dawn: 0.5, storm: 0.65, night: 0.9 });
       }
     }
-    for (let i = 0; i < 5; i++) {
-      const z0 = pz0 - i * 6.0, z1 = z0 - 6.0;
+    for (let i = 0; i < postZ.length - 1; i++) {
+      const z0 = postZ[i], z1 = postZ[i + 1];
       for (const s of [-1.45, 1.45]) {
         const pts = [];
         for (let k = 0; k <= 4; k++) { const u = k / 4; pts.push([px + s, 2.55 - Math.sin(u * Math.PI) * 0.35, lerp(z0, z1, u)]); }
         detailParts.push(tube(pts, 0.045, "#d9c9a2", 10, 5));
       }
     }
-    const brx = px, brz = pz0 - 31.5;
-    harbourSolids.push({ x: brx, z: brz, r: 7.6 });
+    const brx = layout.boathouse.x, brz = layout.boathouse.z;
+    harbourSolids.push({ x: brx, z: brz, r: 8.0 });
     for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2 + 0.3, rr2 = 2.8 + (i % 2) * 1.2;
-      baseParts.push(smoothRock(3.4 + (i % 3) * 0.6, brx + Math.cos(a) * rr2, 0.35, brz + Math.sin(a) * rr2, th.rock[1].clone().lerp(th.rock[0], 0.3), 700 + i, { wet: th.rock[1].clone().multiplyScalar(0.42), sy: 0.72, detail: 11 }));
+      const a = i / 5 * Math.PI * 2 + 0.3, rr2 = (2.8 + (i % 2) * 1.2) * 0.8;
+      baseParts.push(smoothRock((3.4 + (i % 3) * 0.6) * 0.8, brx + Math.cos(a) * rr2, 0.35, brz + Math.sin(a) * rr2, th.rock[1].clone().lerp(th.rock[0], 0.3), 700 + i, { wet: th.rock[1].clone().multiplyScalar(0.42), sy: 0.72, detail: 11 }));
     }
-    addFoamRing(brx, brz, 9.5);
+    addFoamRing(brx, brz, layout.boathouse.foamR);
     detailParts.push(box(6.4, 0.7, 4.8, brx, 1.95, brz, "#8a8378"));
     detailParts.push(box(6.2, 3.2, 4.6, brx, 3.9, brz, "#e8d9bd"));
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) detailParts.push(box(0.26, 3.3, 0.26, brx + sx * 3.05, 3.9, brz + sz * 2.25, "#5b4630"));
@@ -1268,15 +1272,15 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     mission.add(sign);
     mtrack(signGeo);
 
-    const lx = home.x - 23, lz = home.z - 18;
+    const lx = layout.lighthouse.x, lz = layout.lighthouse.z;
     lighthousePos.set(lx, 0, lz);
-    harbourSolids.push({ x: lx, z: lz, r: 8.4 });
+    harbourSolids.push({ x: lx, z: lz, r: 8.8 });
     for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2 + 0.2, rr2 = 2.6 + (i % 3) * 1.2, sr = 2.8 + (i % 3) * 0.9;
+      const a = i / 8 * Math.PI * 2 + 0.2, rr2 = (2.6 + (i % 3) * 1.2) * 0.8, sr = (2.8 + (i % 3) * 0.9) * 0.8;
       baseParts.push(smoothRock(sr, lx + Math.cos(a) * rr2, 0.3 + (i % 2) * 0.25, lz + Math.sin(a) * rr2, th.rock[1].clone().lerp(th.rock[0], 0.25 + (i % 3) * 0.12), 770 + i, { wet: th.rock[1].clone().multiplyScalar(0.4), sy: 0.68, detail: 12, rough: 0.28 }));
     }
-    baseParts.push(smoothRock(4.6, lx, 0.7, lz, th.rock[1].clone().lerp(th.rock[0], 0.38), 780, { wet: th.rock[1].clone().multiplyScalar(0.4), sy: 0.62, detail: 13, rough: 0.22 }));
-    addFoamRing(lx, lz, 13.5);
+    baseParts.push(smoothRock(4.6 * 0.8, lx, 0.7, lz, th.rock[1].clone().lerp(th.rock[0], 0.38), 780, { wet: th.rock[1].clone().multiplyScalar(0.4), sy: 0.62, detail: 13, rough: 0.22 }));
+    addFoamRing(lx, lz, layout.lighthouse.foamR);
     detailParts.push(cyl(2.55, 2.85, 1.5, 28, lx, 1.95, lz, "#c9c1ae"));
     detailParts.push(cyl(2.75, 2.75, 0.26, 28, lx, 2.66, lz, "#8f8b80"));
     const towerBands = [
@@ -1500,7 +1504,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     const max = 28;
     const bodyGeo = new THREE.CylinderGeometry(0.34, 0.62, 1.9, 10);
     const topGeo = new THREE.SphereGeometry(0.4, 10, 8);
-    const glowGeo = new THREE.SphereGeometry(0.72, 10, 8);
+    const glowGeo = new THREE.SphereGeometry(0.55, 10, 8);
     const bodyMat = mtrack(new THREE.MeshBasicMaterial({ color: 0xffffff }));
     const topMat = mtrack(new THREE.MeshBasicMaterial({ color: 0xffffff }));
     const glowMat = mtrack(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -1521,6 +1525,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     }));
     labels = new THREE.Mesh(geo, mat);
     labels.frustumCulled = false;
+    labels.renderOrder = 5;
     mission.add(labels);
     mtrack(geo);
     labels.userData.max = max;
@@ -1973,18 +1978,18 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     mtrack(coneGeo);
 
     boatGlows = [];
-    const anchor = (x, y, z, color, size, op) => {
+    const anchor = (x, y, z, color, size, op, ahead = false) => {
       const o = new THREE.Object3D();
       o.position.set(x, y, z);
       boat.add(o);
-      boatGlows.push({ obj: o, color: C(color), size, op });
+      boatGlows.push({ obj: o, color: C(color), size, op, ahead });
     };
     anchor(-0.99, 2.25, 0.2, "#ff3b30", 1.25, { day: 0.12, dawn: 0.4, storm: 0.7, night: 0.95 });
     anchor(0.99, 2.25, 0.2, "#35e06a", 1.25, { day: 0.12, dawn: 0.4, storm: 0.7, night: 0.95 });
-    anchor(0, 6.38, 0.85, "#fff4c4", 1.9, { day: 0.08, dawn: 0.35, storm: 0.7, night: 1.0 });
-    anchor(0, 1.62, 4.78, "#fff4c4", 1.2, { day: 0.06, dawn: 0.3, storm: 0.6, night: 0.9 });
-    anchor(0, 3.3, -0.78, "#fff0c8", 2.6, { day: 0, dawn: 0.5, storm: 0.75, night: 1.0 });
-    anchor(0, 3.1, 0.5, "#ffc07a", 2.4, { day: 0.03, dawn: 0.25, storm: 0.45, night: 0.7 });
+    anchor(0, 6.38, 0.85, "#fff4c4", 1.25, { day: 0.08, dawn: 0.35, storm: 0.7, night: 0.8 });
+    anchor(0, 1.62, 4.78, "#fff4c4", 1.0, { day: 0.06, dawn: 0.3, storm: 0.6, night: 0.85 });
+    anchor(0, 3.1, 0.5, "#ffc07a", 1.1, { day: 0, dawn: 0.12, storm: 0.2, night: 0.3 });
+    anchor(0, 0.9, -22, "#fff0c8", 2.4, { day: 0, dawn: 0.45, storm: 0.65, night: 0.8 }, true);
 
     boatParts = {
       hullMesh, glassMesh, deckMesh, detailMesh, metalMesh, lightMesh, decalMesh, radar, radarBase, waveArm, cone: searchCone, coneMat,
@@ -2363,18 +2368,18 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     fill.color.set(themeName === "day" ? 0xfff4e0 : themeName === "dawn" ? 0xffd9b8 : themeName === "storm" ? 0xbcd6ea : 0xbfd6ff);
     fill.intensity = themeName === "day" ? 0.55 : themeName === "dawn" ? 0.8 : themeName === "storm" ? 1.35 : 1.6;
     searchOn = themeName === "night" ? 1 : themeName === "storm" ? 0.65 : themeName === "dawn" ? 0.25 : 0;
-    search.intensity = searchOn * 190;
+    search.intensity = searchOn * 170;
     search.color.set(0xfff2c8);
     harbourBase = themeName === "night" ? 90 : themeName === "dawn" ? 30 : themeName === "storm" ? 38 : 0;
     harbourLight.intensity = harbourBase;
     harbourLight.color.set(0xffd28a);
-    boatLamp.intensity = themeName === "night" ? 10 : themeName === "storm" ? 6 : themeName === "dawn" ? 3 : 0;
+    boatLamp.intensity = themeName === "night" ? 4.2 : themeName === "storm" ? 2.8 : themeName === "dawn" ? 1.4 : 0;
     renderer.toneMappingExposure = themeName === "night" ? 1.22 : themeName === "storm" ? 1.05 : 1.07;
     if (boatParts.glassMat) {
       boatParts.glassMat.emissiveIntensity = themeName === "night" ? 0.8 : themeName === "storm" ? 0.22 : themeName === "dawn" ? 0.16 : 0.05;
       boatParts.glassMat.opacity = themeName === "night" ? 0.6 : 0.78;
     }
-    if (boatParts.coneMat) boatParts.coneMat.uniforms.uOpacity.value = searchOn * 0.24;
+    if (boatParts.coneMat) boatParts.coneMat.uniforms.uOpacity.value = searchOn * 0.2;
     if (boatParts.cone) boatParts.cone.visible = searchOn > 0.02;
     if (beamMesh) {
       beamMesh.visible = !!raw.beam;
@@ -2611,7 +2616,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
       dummy.updateMatrix();
       buoys.top.setMatrixAt(i, dummy.matrix);
       dummy.position.set(p.x, y + 1.2, p.z);
-      const pulse = hideBuoy ? 0 : 0.95 + 0.32 * Math.sin(t * 3.5 + i);
+      const pulse = hideBuoy ? 0 : 0.82 + 0.22 * Math.sin(t * 3.5 + i);
       dummy.scale.set(pulse, pulse, pulse);
       dummy.updateMatrix();
       buoys.glow.setMatrixAt(i, dummy.matrix);
@@ -2623,7 +2628,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
       buoys.glow.setColorAt(i, col);
       const base = i * 4;
       for (let k = 0; k < 4; k++) {
-        pos[(base + k) * 3] = p.x; pos[(base + k) * 3 + 1] = y + 2.45; pos[(base + k) * 3 + 2] = p.z;
+        pos[(base + k) * 3] = p.x; pos[(base + k) * 3 + 1] = y + 2.55; pos[(base + k) * 3 + 2] = p.z;
         corner[(base + k) * 2] = k === 0 || k === 3 ? -0.5 : 0.5;
         corner[(base + k) * 2 + 1] = k < 2 ? -1 : 1;
         if (b.hint) { uv[(base + k) * 2] = 0.02; uv[(base + k) * 2 + 1] = 0.02; }
@@ -2634,7 +2639,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
         }
         const camD = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
         const show = !hideBuoy && !b.hint && !homeBuoy && camD > 15;
-        size[base + k] = show ? 1.35 : 0;
+        size[base + k] = show ? 1.7 : 0;
         op[base + k] = show ? 1 : 0;
       }
     }
@@ -2645,7 +2650,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     labelGeo.attributes.aSize.needsUpdate = true;
     labelGeo.attributes.aOpacity.needsUpdate = true;
     labelGeo.setDrawRange(0, n * 6);
-    buoys.glowMat.opacity = themeName === "night" ? 0.42 : themeName === "storm" ? 0.32 : 0.24;
+    buoys.glowMat.opacity = themeName === "night" ? 0.24 : themeName === "storm" ? 0.18 : 0.12;
   }
 
   function updateGlows(t) {
@@ -2680,18 +2685,25 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     for (let i = 0; i < list.length; i++) {
       const b = list[i], p = cellCenter(b.cell);
       if (waitCells.has(b.cell)) continue;
-      const y = waveHeight(p.x, p.z, t, amp, roughAt(bay, p.x, p.z)) + 2.35;
+      const y = waveHeight(p.x, p.z, t, amp, roughAt(bay, p.x, p.z)) + 2.05;
       const lastPlan = !b.hint && b.idx === planCells.length - 1;
       const c = b.hint ? C("#ffd166") : lastPlan ? C("#7ef0d4") : C("#ffb347");
       const pulse = 0.5 + 0.5 * Math.sin(t * 3.6 + i * 1.3);
-      const baseOp = themeName === "night" ? 0.95 : themeName === "storm" ? 0.7 : 0.55;
-      put(p.x, y, p.z, c, 2.0 + pulse * 0.65, baseOp * (0.72 + 0.28 * pulse));
+      const baseOp = themeName === "night" ? 0.7 : themeName === "storm" ? 0.5 : 0.4;
+      put(p.x, y, p.z, c, 1.35 + pulse * 0.4, baseOp * (0.72 + 0.28 * pulse));
     }
     const tmp = V3();
+    const fx = Math.sin(boatState.heading), fz = -Math.cos(boatState.heading);
     for (const g of boatGlows) {
-      g.obj.getWorldPosition(tmp);
       const baseOp = g.op ? (g.op[themeName] ?? 0.4) : 0.4;
-      if (g.size > 2.4 && searchOn < 0.02) continue;
+      if (g.ahead) {
+        if (searchOn < 0.02) continue;
+        const ax = boatState.x + fx * 22, az = boatState.z + fz * 22;
+        const ay = waveHeight(ax, az, t, visAmp(), roughAt(bay, ax, az)) + 0.8;
+        put(ax, ay, az, g.color, g.size, clamp(baseOp * (0.85 + 0.15 * Math.sin(t * 2.2)) * boost, 0, 1.1));
+        continue;
+      }
+      g.obj.getWorldPosition(tmp);
       put(tmp.x, tmp.y, tmp.z, g.color, g.size, clamp(baseOp * boost, 0, 1.3));
     }
     if (sailboat) {
@@ -3024,7 +3036,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     search.position.copy(tmp);
     search.target.position.set(x + fx * 34, boatState.y + 0.9, z + fz * 34);
     search.target.updateMatrixWorld();
-    search.intensity = searchOn * 190 * (1 + homeGlow * 0.25);
+    search.intensity = searchOn * 170 * (1 + homeGlow * 0.25);
     tmp.set(0, 3.5, 2.3); boat.localToWorld(tmp);
     boatLamp.position.copy(tmp);
     harbourLight.intensity = harbourBase * (1 + homeGlow * 0.95);

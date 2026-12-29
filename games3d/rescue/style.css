@@ -17,6 +17,7 @@
 .c3d-tool{height:38px;padding:0 12px;border:1px solid #ffffff33;border-radius:12px;background:#062033cc;color:#eaf7ff;font:800 .84rem/1 Nunito,sans-serif;backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:6px;transition:background .2s,color .2s,border-color .2s}
 .c3d-tool:hover{background:#0b3048e6}
 .c3d-tool[aria-pressed="true"]{background:var(--accent);color:#082033;border-color:#fff3c4}
+.c3d-tool[data-act="sound"][aria-pressed="true"]{background:#5fe6e0;color:#082033;border-color:#fff3c4}
 .c3d kbd{font:800 .68rem/1 Nunito,sans-serif;padding:2px 5px;border-radius:5px;background:#ffffff22;color:inherit}
 .c3d-hud{position:absolute;left:12px;bottom:12px;z-index:10;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100% - 190px));pointer-events:none}
 .c3d-fuel,.c3d-swim,.c3d-compass,.c3d-msg{background:linear-gradient(180deg,#062033e0,#041826f0);border:1px solid #ffffff2b;border-radius:14px;backdrop-filter:blur(10px);box-shadow:0 8px 22px #0007}

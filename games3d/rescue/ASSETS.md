@@ -11,4 +11,4 @@ Coast Rescue 3D makes no network requests and loads no external images, models, 
 | three.js renderer and addons (`GLTFLoader`, `mergeGeometries`, `mergeVertices`, `Sky`, `RoomEnvironment`) | `games3d/vendor/three.min.js`, built from `three@0.188.0` | MIT, see `games3d/vendor/THREE-LICENSE.txt` |
 | Bungee and Nunito | `fonts/bungee.woff2`, `fonts/nunito.woff2`, already used by the site | SIL Open Font License |
 
-`games3d/vendor/three.min.js` is 836 KB and the files in `games3d/rescue/` total about 235 KB uncompressed. The 3D game downloads about 1 MB when opened, well under the 6 MB budget. The vendor bundle and rescue files are requested only after the player opens a 3D game.
+`games3d/vendor/three.min.js` is 836 KB and the files in `games3d/rescue/` total about 237 KB uncompressed. The 3D game downloads about 1 MB when opened, well under the 6 MB budget. The vendor bundle and rescue files are requested only after the player opens a 3D game.
