@@ -504,20 +504,38 @@ function refresh() {
   const grid = remote.grid.map((v, i) => same(state.grid[i], base.grid[i]) ? v : state.grid[i]);
   const found = {};
   for (const k of Object.keys(SURPRISES)) found[k] = same(state.found[k], base.found[k]) ? remote.found[k] : state.found[k];
+  let bx = pick("bx"), by = pick("by"), endedWalk = false;
+  if (!same(grid, state.grid) && walkTimer) {
+    clearTimeout(walkTimer); walkTimer = null;
+    if (!walkable(grid[by * SIZE + bx])) {
+      if (walkable(grid[base.by * SIZE + base.bx])) { bx = base.bx; by = base.by; }
+      else {
+        const i = grid.findIndex(walkable);
+        if (i >= 0) { bx = i % SIZE; by = Math.floor(i / SIZE); }
+      }
+    }
+    endedWalk = true;
+  }
   state = clean({
     name: pick("name"), species: pick("species"), color: pick("color"), hat: pick("hat"), gear: pick("gear"), charm: pick("charm"),
-    grid, bx: pick("bx"), by: pick("by"), lastVisit: pick("lastVisit"), visits: pick("visits"), surprise: pick("surprise"), found
+    grid, bx, by, lastVisit: pick("lastVisit"), visits: pick("visits"), surprise: pick("surprise"), found
   }, dbRef);
   saved = clean(remote, dbRef);
   const activeEl = document.activeElement, key = focusSelector(activeEl);
   const input = root.querySelector("#h-name-input"), typed = input ? input.value : null;
   const range = input && activeEl === input ? [input.selectionStart, input.selectionEnd] : null;
+  const renaming = !!(root.querySelector(".h-who #h-name-input"));
   render(true);
+  if (renaming && state.name) {
+    const who = root.querySelector(".h-who");
+    if (who) who.innerHTML = nameForm(state.name);
+  }
   if (typed != null) {
     const next = root.querySelector("#h-name-input");
     if (next) { next.value = typed; if (range) { try { next.setSelectionRange(range[0], range[1]); } catch {} } }
   }
   if (key) root.querySelector(key)?.focus({ preventScroll: true });
+  if (endedWalk) save();
 }
 
 function start(r, db, store, opts) {
