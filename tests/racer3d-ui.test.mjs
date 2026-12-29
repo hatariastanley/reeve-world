@@ -48,9 +48,10 @@ test("the race uses the chosen circuit in the simulation, HUD, renderer and resu
   assert.match(main, /createSim\(\{ track, wins, seed \}\)/, "sim is built for the chosen track");
   assert.match(main, /const nextGoal = goalsFor\(track, records\)/, "HUD goal comes from the chosen track");
   assert.match(main, /goalsFor\(track, records, \{/, "pause goals come from the chosen track");
-  assert.match(main, /track, place, time: timeR/, "the result carries its track");
+  assert.match(main, /finish3DResult\(track, records, live/, "the result carries its track");
+  assert.match(goals, /track, place: live\.place, time,/, "the result carries its track");
   assert.equal(/const PAR = \[/.test(main), false, "the old shared 2D par list is gone");
-  assert.match(main, /import \{ goalsFor, recordOf, merge3DRecord, medalFor \} from "\.\/goals\.js"/);
+  assert.match(main, /import \{ goalsFor, recordOf, finish3DResult, medalFor \} from "\.\/goals\.js"/);
   assert.match(hud, /\$\{course\.name\}/, "HUD shows the circuit name from the course");
   assert.equal(/Neon City/.test(hud), false, "HUD no longer hardcodes Neon City");
   assert.match(hud, /sim\.phys/, "speed and gears scale with the circuit physics");
@@ -98,7 +99,7 @@ test("the 3D canvas fills the height left by the header and clock at 1366x650", 
 });
 
 test("the menu and results show 3D targets and 3D bests when the 3D game runs", () => {
-  assert.match(app, /function raceMenu\(\) \{\s*const threeD = GAMES3D\.supported\(\);/, "menu checks whether 3D is available");
+  assert.match(app, /function raceMenu\(\) \{\s*const threeD = GAMES3D\.available\("race"\);/, "menu checks whether 3D is available");
   assert.match(app, /const best = threeD \? rec\.best3d : rec\.best, target = threeD \? t\.par3d : t\.par\[0\]/, "menu picks the best and target for the mode actually played");
   assert.match(app, /RACE\.goalsFor\(k, db\.races, null, threeD\)/, "menu goal labels follow the mode");
   assert.match(app, /Three real 3D circuits/, "menu tells the player in plain words about the 3D circuits");
@@ -112,7 +113,7 @@ test("the menu and results show 3D targets and 3D bests when the 3D game runs", 
 
 test("the live race feeds the driver input as a function so every physics substep reads fresh controls", () => {
   assert.match(main, /const readInput = \(\) => \(\{/, "input is read through a function");
-  assert.match(main, /sim\.step\(dt, readInput\)/, "the simulation evaluates input per substep");
+  assert.match(main, /sim\.step\(step, readInput\)/, "the simulation evaluates input per substep");
   assert.match(sim, /const dynamic = typeof input === "function"/);
   assert.match(sim, /tick\(SUB, dynamic \? input\(\) : input\)/);
 });
@@ -174,13 +175,17 @@ test("space shows the planet on the main straight, a passing ship and lit road s
   assert.match(render, /map: T\.soft, vertexColors: true, transparent: true, opacity: 0\.8/, "space motes use a soft sprite");
 });
 
-test("cars cast real sun shadows through a low-detail proxy and the player's wheels are cheap", () => {
+test("cars cast real sun shadows through a low-detail proxy and the player's wheels are detailed at high and medium quality", () => {
   assert.match(render, /const shadowOnlyMat = new THREE\.MeshBasicMaterial\(\{ colorWrite: false, depthWrite: false \}\)/, "the shadow proxy is invisible in the colour pass");
   assert.match(render, /shadowProxy\.castShadow = true/, "the proxy casts the car's sun shadow");
   assert.match(render, /body\.castShadow = !def\.player/, "rivals cast their own shadows and the player uses the proxy");
   assert.match(render, /car\.shadowProxy\.visible = q\.shadows/, "the proxy is skipped at low quality");
-  assert.match(render, /new THREE\.InstancedMesh\(carGeo\.wheelLow, wheelMat, 6 \* 4\)/, "all wheels use the low-detail wheel mesh");
+  assert.match(render, /new THREE\.InstancedMesh\(carGeo\.wheelLow, wheelMat, 5 \* 4\)/, "rival wheels use the low-detail wheel mesh");
+  assert.match(render, /new THREE\.InstancedMesh\(carGeo\.wheelHigh, wheelMat, 4\)/, "the player gets a four-wheel detailed mesh");
+  assert.match(render, /const wg = wheelGeometry\(carGeo, qualityIdx\)/, "quality picks the player wheel geometry");
+  assert.match(render, /playerWheels\.geometry = wg\.player; wheelMesh\.geometry = wg\.rivals;/, "quality swaps the player wheel mesh");
   assert.match(render, /wheelMesh\.castShadow = false/, "wheels do not double the shadow pass");
+  assert.match(render, /playerWheels\.castShadow = false/, "the player wheels do not double the shadow pass");
 });
 
 test("the finish has confetti, a short victory camera and a banner that never covers the car", () => {
@@ -208,4 +213,14 @@ test("race cues and goal wording read well for an eight-year-old", () => {
   assert.match(goals, /"Use turbo twice in one race"/, "turbo goal is simple");
   assert.match(goals, /"Finish the race"/, "the first goal stays simple");
   assert.match(app, /r\.conesHit === 1 \? "1 cone hit"/, "results say 1 cone hit, not 1 cones hit");
+});
+
+test("the 3D HUD calls out the last push and finishes an unfinished race kindly", () => {
+  assert.match(main, /ev\.type === "lastPush"\) \{ audio\.sfx\("ready"\); eventTip = \{ text: "Last push to the finish!", t: 3\.5 \}; \}/, "the last-push event shows the cue");
+  assert.match(main, /if \(sim\.lastPushLeft > 0\) return "Last push to the finish!";/, "the tip keeps saying last push during the window");
+  assert.match(main, /finish\(ev\.place, ev\.time, ev\.unfinished\)/, "the finish event passes the unfinished flag");
+  assert.match(main, /finishInfo = \{ place, time: timeR, unfinished: !!unfinished \}/, "finish stores the facts for the delayed commit");
+  assert.match(main, /Nice try!<\/b><span>You kept going/, "the banner is kind for an unfinished race");
+  assert.match(main, /function commitFinish\(\) \{[\s\S]{0,420}finish3DResult\(track, records, live/, "the result is built at commit time from the latest records");
+  assert.match(main, /doneCalled = true;\s*\n\s*commitFinish\(\);/, "the delayed done callback commits the finish");
 });

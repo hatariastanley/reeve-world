@@ -40,17 +40,19 @@ export function recordOf(records, track) {
 }
 export function goalsFor(track, records, live) {
   const par = par3d(track), rec = recordOf(records, track);
+  const unfinished = !!(live && live.unfinished);
   return GOALS.map(g => ({
     id: g.id,
     label: typeof g.label === "function" ? g.label(par) : g.label,
-    done: !!(rec.goals && rec.goals[g.id]) || !!(live && g.test(live, par))
+    done: !!(rec.goals && rec.goals[g.id]) || !!(live && !(unfinished && g.id === "time") && g.test(live, par))
   }));
 }
 export function merge3DRecord(prev, r) {
   const base = recordOf({ x: prev }, "x");
   const goals = { ...base.goals };
-  for (const g of r.goals || []) if (g.done) goals[g.id] = true;
-  const time = num(r.time);
+  const unfinished = !!r.unfinished;
+  for (const g of r.goals || []) if (g.done && !(unfinished && g.id === "time")) goals[g.id] = true;
+  const time = unfinished ? null : num(r.time);
   const best3d = base.best3d == null ? time : time == null ? base.best3d : Math.min(base.best3d, time);
   return {
     best: base.best,
@@ -64,5 +66,24 @@ export function merge3DRecord(prev, r) {
     medal: betterMedal(base.medal, r.medal),
     goals
   };
+}
+export function commit3DRecord(latest, r) {
+  return merge3DRecord(recordOf({ x: latest }, "x"), r);
+}
+export function finish3DResult(track, records, live, extra = {}) {
+  const unfinished = !!live.unfinished;
+  const time = Math.round(live.time * 10) / 10;
+  const prev = recordOf(records, track);
+  const goals = goalsFor(track, records, live);
+  const newGoals = goals.filter(g => g.done && !(prev.goals && prev.goals[g.id])).map(g => g.id);
+  const result = {
+    track, place: live.place, time, stars: live.stars, totalStars: live.stars, turboUses: live.turboUses, conesHit: live.conesHit,
+    offroadTime: extra.offroadTime || 0, topSpeed: extra.topSpeed || 0, passes: extra.passes || 0,
+    clean: live.conesHit === 0, medal: medalFor(live.place), goals, newGoals, unfinished,
+    bestTime: prev.best3d, newBest: !unfinished && (prev.best3d == null || time < prev.best3d)
+  };
+  result.commit = latest => commit3DRecord(latest, result);
+  result.record = merge3DRecord(prev, result);
+  return result;
 }
 export { GOALS, PAR, medalFor, betterMedal };

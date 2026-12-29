@@ -184,3 +184,100 @@ test("loading times out after 25 seconds and falls back once", async t => {
   assert.equal(root.innerHTML, "");
   stop();
 });
+
+test("a fallback is remembered for that game for the rest of the page session", async () => {
+  const { GAMES3D } = await loader();
+  let loads = 0, fallbacks = 0;
+  GAMES3D._load = async () => { loads++; throw new Error("404"); };
+  const root = { innerHTML: "" };
+  assert.equal(GAMES3D.available("race"), true);
+  assert.equal(GAMES3D.available("rescue"), true);
+  const stop = GAMES3D.start("race", root, {}, () => { fallbacks++; return fakeStop([]); });
+  await flush();
+  assert.equal(loads, 1);
+  assert.equal(fallbacks, 1);
+  assert.equal(GAMES3D.available("race"), false, "the race menu now knows 3D failed");
+  assert.equal(GAMES3D.available("rescue"), true, "the other 3D game is still available");
+  stop();
+  const again = GAMES3D.start("race", root, {}, () => { fallbacks++; return fakeStop([]); });
+  await flush();
+  assert.equal(loads, 1, "the failed race module is not requested again this session");
+  assert.equal(fallbacks, 2, "the next race goes straight to the 2D fallback");
+  again();
+  const rescue = GAMES3D.start("rescue", root, {}, () => { fallbacks++; return fakeStop([]); });
+  await flush();
+  assert.equal(loads, 2, "rescue still tries its own 3D module");
+  rescue();
+});
+
+test("a lost WebGL context after start also marks that game as 2D for the menu", async () => {
+  const { GAMES3D } = await loader();
+  let moduleArgs, fallbacks = 0;
+  GAMES3D._load = async () => ({ start: async (root, args) => { moduleArgs = args; return fakeStop([]); } });
+  const root = { innerHTML: "" };
+  const stop = GAMES3D.start("race", root, {}, () => { fallbacks++; return fakeStop([]); });
+  await flush();
+  assert.equal(GAMES3D.available("race"), true);
+  moduleArgs.onFail("webglcontextlost");
+  assert.equal(fallbacks, 1);
+  assert.equal(GAMES3D.available("race"), false, "after a lost context the menu switches to the 2D mode");
+  stop();
+});
+
+test("stop.loading is true while a game is loading and false once it runs or falls back", async () => {
+  const { GAMES3D } = await loader();
+  let resolveImport;
+  GAMES3D._load = () => new Promise(r => { resolveImport = r; });
+  const root = { innerHTML: "" };
+  const stop = GAMES3D.start("race", root, {}, () => fakeStop([]));
+  assert.equal(stop.loading, true, "loading while the module is requested");
+  await flush();
+  resolveImport({ start: async () => fakeStop([]) });
+  await flush();
+  assert.equal(stop.loading, false, "not loading once the module started");
+  stop();
+  GAMES3D._load = async () => { throw new Error("404"); };
+  const failed = GAMES3D.start("race", root, {}, () => fakeStop([]));
+  assert.equal(failed.loading, true);
+  await flush();
+  assert.equal(failed.loading, false, "not loading once the fallback took over");
+  failed();
+});
+
+test("toggling pause while loading pauses the module once it starts and never pauses twice", async () => {
+  const { GAMES3D } = await loader();
+  let resolveImport;
+  const log = [];
+  GAMES3D._load = () => new Promise(r => { resolveImport = r; });
+  const root = { innerHTML: "" };
+  const stop = GAMES3D.start("race", root, {}, () => fakeStop(log));
+  await flush();
+  stop.toggle();
+  assert.equal(stop.loading, true);
+  resolveImport({ start: async () => fakeStop(log) });
+  await flush();
+  assert.deepEqual(log, ["pause"], "the module starts paused once");
+  assert.equal(stop.loading, false);
+  stop.resume();
+  stop();
+  assert.deepEqual(log, ["pause", "resume", "stop"]);
+});
+
+test("the README matches how the loader is loaded: page start for the loader, on demand for games", async () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<script src="games3d\/loader\.js"><\/script>/, "the loader is loaded with the page");
+  const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  assert.match(readme, /The loader itself is loaded at the start; the game modules and their assets are requested only when a game opens\./, "the README describes the real loader timing");
+  assert.equal(/Nothing under `games3d\/` is requested until a game opens\./.test(readme), false, "the old inaccurate README line is gone");
+  const { GAMES3D } = await loader();
+  let requested = 0;
+  GAMES3D._load = async () => { requested++; return { start: async () => () => {} }; };
+  assert.equal(GAMES3D.supported(), true);
+  assert.equal(GAMES3D.available("race"), true);
+  await flush();
+  assert.equal(requested, 0, "checking whether a game is available requests no game module");
+  const stop = GAMES3D.start("race", { innerHTML: "" }, {}, () => () => {});
+  await flush();
+  assert.equal(requested, 1, "opening a game requests its module");
+  stop();
+});

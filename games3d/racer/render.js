@@ -3,6 +3,7 @@ import { mergeGeometries } from "../vendor/three.min.js";
 import { makeTextures, makeKerbTexture } from "./textures.js";
 import { buildCar, buildNumberMesh } from "./car.js";
 import { PHYS, rivalFade } from "./sim.js";
+import { createQualityController } from "./quality.js";
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -181,6 +182,10 @@ function limb(parts, p1, p2, r1, r2, c, sides = 7) {
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
   parts.push(paint(g, c));
+}
+
+export function wheelGeometry(carGeo, qualityIdx) {
+  return { player: qualityIdx === 0 ? carGeo.wheelLow : carGeo.wheelHigh, rivals: carGeo.wheelLow };
 }
 
 export function createRenderer(canvas, sim, opts = {}) {
@@ -1784,9 +1789,12 @@ export function createRenderer(canvas, sim, opts = {}) {
     return rivalFade(dx * fx + dz * fz, dx * rx + dz * rz);
   };
 
-  const wheelMesh = new THREE.InstancedMesh(carGeo.wheelLow, wheelMat, 6 * 4);
+  const wheelMesh = new THREE.InstancedMesh(carGeo.wheelLow, wheelMat, 5 * 4);
   wheelMesh.castShadow = false; wheelMesh.frustumCulled = false;
   scene.add(wheelMesh);
+  const playerWheels = new THREE.InstancedMesh(carGeo.wheelHigh, wheelMat, 4);
+  playerWheels.castShadow = false; playerWheels.frustumCulled = false;
+  scene.add(playerWheels);
   const shadowMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.1, 5.9), shadowMat, 6);
   shadowMesh.frustumCulled = false; shadowMesh.renderOrder = 1;
   scene.add(shadowMesh);
@@ -1909,10 +1917,11 @@ export function createRenderer(canvas, sim, opts = {}) {
   }
 
   /* ---------- quality ---------- */
-  let qualityIdx = 2, width = 1, height = 1, dpr = 1;
+  let qualityIdx = 2, width = 1, height = 1, dpr = 1, controller = null;
   const state = { fps: 60, calls: 0, triangles: 0, quality: "high", level: 2, renderer: glRenderer };
   function applyQuality(idx) {
     qualityIdx = clamp(idx, 0, 2);
+    if (controller) controller.set(qualityIdx);
     const q = QUALITY[qualityIdx];
     dpr = Math.min(1.5, window.devicePixelRatio || 1) * q.dprScale;
     renderer.setPixelRatio(dpr);
@@ -1936,9 +1945,12 @@ export function createRenderer(canvas, sim, opts = {}) {
       else if (!car.numWasVisible) { car.numWasVisible = true; }
       else car.numMesh.visible = true;
     }
+    const wg = wheelGeometry(carGeo, qualityIdx);
+    playerWheels.geometry = wg.player; wheelMesh.geometry = wg.rivals;
     state.quality = q.name; state.level = q.level;
     updateScale();
   }
+  controller = createQualityController({ level: qualityIdx, apply: idx => applyQuality(idx) });
   function updateScale() {
     const scale = height * dpr * 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
     haloMat.uniforms.uScale.value = scale;
@@ -1953,7 +1965,7 @@ export function createRenderer(canvas, sim, opts = {}) {
 
   /* ---------- render loop helpers ---------- */
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-  let camInit = false, time = 0, finishT = 0, frameAcc = 0, frameN = 0, cooldown = 0, goodStreak = 0, countdownLights = -1, lastFrameT = 0;
+  let camInit = false, time = 0, finishT = 0, countdownLights = -1, lastFrameT = 0;
   let shake = 0;
 
   function carPose(obj, s, offset, heading, slope, yLift = 0, roll = 0) {
@@ -2043,7 +2055,8 @@ export function createRenderer(canvas, sim, opts = {}) {
           const ws = fade > 0.03 ? 1 : 0.001;
           dummy.scale.set((lx < 0 ? -1 : 1) * ws, ws, ws);
           dummy.updateMatrix();
-          wheelMesh.setMatrixAt(i * 4 + w, dummy.matrix);
+          if (isP) playerWheels.setMatrixAt(w, dummy.matrix);
+          else wheelMesh.setMatrixAt((i - 1) * 4 + w, dummy.matrix);
         }
         dummy.position.set(pt.x, pt.y + lift + 0.045, pt.z);
         dummy.rotation.order = "YXZ";
@@ -2053,6 +2066,7 @@ export function createRenderer(canvas, sim, opts = {}) {
         shadowMesh.setMatrixAt(i, dummy.matrix);
       }
       wheelMesh.instanceMatrix.needsUpdate = true;
+      playerWheels.instanceMatrix.needsUpdate = true;
       shadowMesh.instanceMatrix.needsUpdate = true;
 
       const lap = p.lapsCompleted;
@@ -2201,16 +2215,8 @@ export function createRenderer(canvas, sim, opts = {}) {
     }
 
     if (real > 0 && !paused) {
-      frameAcc += real; frameN++; cooldown -= real;
-      if (frameN >= 24 || frameAcc >= 0.75) {
-        const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
-        state.fps = Math.round(1 / Math.max(0.001, avg));
-        if (cooldown <= 0) {
-          if (avg > 1 / 38 && qualityIdx > 0) { applyQuality(qualityIdx - 1); cooldown = 1.6; goodStreak = 0; }
-          else if (avg < 1 / 56 && qualityIdx < 2) { goodStreak++; if (goodStreak >= 2) { applyQuality(qualityIdx + 1); cooldown = 2.2; goodStreak = 0; } }
-          else goodStreak = 0;
-        }
-      }
+      controller.frame(real);
+      state.fps = controller.state.fps;
     }
   }
 

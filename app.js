@@ -275,7 +275,7 @@ const stickersView = () => show(`${backBar}<h1 class="logo space-logo">🌟 Stic
 /* ---------- racing ---------- */
 let paint = "red", sound = true;
 function raceMenu() {
-  const threeD = GAMES3D.supported();
+  const threeD = GAMES3D.available("race");
   show(`${backBar}<h1 class="logo space-logo">🏎️ Turbo Racer</h1><div class="checker"></div><p class="sub">Grab 8 stars to fill your turbo. Watch out for cones!</p>
     ${threeD ? `<p class="sub">Three real 3D circuits: neon city streets, a dinosaur canyon and a banked road through space. Rivals get faster each time you win.</p>` : ""}
     <h2>Pick your car color</h2><div class="chips paints">${Object.entries(RACE.PAINT).map(([k, c]) => `<button class="chip" style="--c:${c}" data-do="paint" data-id="${k}" aria-pressed="${k === paint}">${k}</button>`).join("")}<button class="chip" data-do="sound" aria-pressed="${sound}">${sound ? "🔊 Sound on" : "🔇 Sound off"}</button></div>
@@ -285,7 +285,7 @@ function raceMenu() {
       const shown = best != null ? `Best ${best}s` : `Target ${target}s`;
       return `<button class="door circuit" style="--stripe:${t.edge[0]};--sky:${t.sky[1]}" data-do="race" data-id="${k}">
         <small>0${i+1} / ${goals.filter(g=>g.done).length} of ${goals.length} goals</small><b>${t.name}</b>
-        <span>${threeD ? "3D · " : ""}${shown} · Rivals level ${Math.min(rec.wins,3)+1} of 4</span>
+        <span>${threeD ? "3D · " : ""}${shown} · Rivals ${Math.min(rec.wins,3)+1} of 4</span>
         <span>${goals.find(g=>!g.done)?.label || "All goals complete!"} →</span></button>`;
     }).join("")}</div>`);
 }
@@ -294,7 +294,8 @@ function startRace(track) {
   enter("play", "race"); show(`<div class="top"><button class="btn ghost small" data-do="exit" aria-label="Quit race">✕</button><h1 class="mini">${RACE.TRACKS[track].name}</h1></div><div id="stage"></div>`, false);
   const root = document.getElementById("stage");
   const finishRace = (threeD, r) => {
-    db.races[r.track] = r.record;
+    db.races[r.track] = typeof r.commit === "function" ? r.commit(db.races[r.track]) : r.record;
+    r.record = db.races[r.track];
     save();
     if (locked()) return;
     const place = ["1st", "2nd", "3rd", "4th", "5th", "6th"][r.place - 1];
@@ -302,7 +303,8 @@ function startRace(track) {
     const label = threeD ? "best 3D time" : "best time";
     const goals = RACE.goalsFor(r.track, db.races, null, threeD);
     const doneGoals = r.goals ? r.goals.filter(g => r.newGoals.includes(g.id)) : goals.filter(g => r.newGoals.includes(g.id));
-    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${threeD ? "3D race · " : ""}${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit === 1 ? "1 cone hit" : `${r.conesHit} cones hit`}</p><p>${r.newBest ? `<b>New ${label}!</b>` : `Your ${label} is ${best} seconds.`}</p><p>${r.newGoals.length ? `New goals: ${doneGoals.map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
+    const summary = r.unfinished ? "Nice effort! You kept going to the end. Try again to set a best time." : r.newBest ? `<b>New ${label}!</b>` : `Your ${label} is ${best} seconds.`;
+    show(`<article class="page end"><h1>${place} place${r.medal ? ` · ${r.medal} medal` : ""}</h1><p class="score">${r.time} seconds</p><p>${threeD ? "3D race · " : ""}${r.stars} stars · ${r.turboUses} boosts · ${r.conesHit === 1 ? "1 cone hit" : `${r.conesHit} cones hit`}</p><p>${summary}</p><p>${r.newGoals.length ? `New goals: ${doneGoals.map(g=>g.label).join(" · ")}` : "Tip: save your turbo for a straight road."}</p></article>
       <footer><button class="btn" data-do="race" data-id="${r.track}">Race again</button><button class="btn plain" data-do="exit">Pick a track</button></footer>`);
   };
   const opts = { track, paint, sound, records:db.races, onActive:beginGame("race",false), done: r => finishRace(true, r) };
@@ -575,8 +577,9 @@ app.addEventListener("change", e => {
 });
 window.addEventListener("keydown", e => {
   if (sheet.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.target.matches("input,select,textarea")) return;
-  if (playing && playing.kind !== "race" && (e.key === "Escape" || e.key.toLowerCase() === "p")) {
-    e.preventDefault(); pauseGame(); return;
+  if (playing && (e.key === "Escape" || e.key.toLowerCase() === "p")) {
+    if (playing.kind !== "race") { e.preventDefault(); pauseGame(); return; }
+    if (stopRace?.loading) { e.preventDefault(); stopRace.toggle(); return; }
   }
   if (!run) return;
   let target;

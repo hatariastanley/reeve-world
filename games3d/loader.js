@@ -3,6 +3,7 @@
 const TIMEOUT = 25000;
 const LOADING = '<div class="g3d-loading" role="status" aria-live="polite" style="display:grid;place-items:center;min-height:200px;padding:24px;font:800 1rem/1.4 Nunito,system-ui,sans-serif;color:#3d3566">Loading…</div>';
 let webgl2;
+const failedKinds = new Set();
 function supported() {
   if (webgl2 !== undefined) return webgl2;
   try {
@@ -12,6 +13,9 @@ function supported() {
     if (ext && ext.loseContext) ext.loseContext();
   } catch { webgl2 = false; }
   return webgl2;
+}
+function available(kind) {
+  return supported() && !failedKinds.has(kind);
 }
 const call = (fn, name) => { try { if (fn && typeof fn[name] === "function") fn[name](); } catch {} };
 const invoke = fn => { try { if (typeof fn === "function") fn(); } catch {} };
@@ -38,6 +42,7 @@ function start(kind, root, args, fallback) {
     if (stopped || failed) return;
     failed = true;
     loading = false;
+    if (spec) failedKinds.add(kind);
     clearTimeout(timer); timer = 0;
     quiet();
     if (moduleStop) { invoke(moduleStop); moduleStop = null; }
@@ -67,7 +72,8 @@ function start(kind, root, args, fallback) {
     else call(target, paused ? "pause" : "resume");
     if (paused) quiet();
   };
-  if (!spec || !supported()) { fail(); return stop; }
+  Object.defineProperty(stop, "loading", { get: () => loading });
+  if (!spec || !available(kind)) { fail(); return stop; }
   if (root) root.innerHTML = LOADING;
   timer = setTimeout(fail, TIMEOUT);
   const moduleArgs = Object.assign({}, args, { onActive: notify, onFail: fail });
@@ -86,5 +92,5 @@ function start(kind, root, args, fallback) {
   }).catch(fail);
   return stop;
 }
-window.GAMES3D = { supported, start, _load: null };
+window.GAMES3D = { supported, available, start, _load: null };
 })();

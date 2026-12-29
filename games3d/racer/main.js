@@ -2,7 +2,8 @@ import { createSim, TRACKS, PHYS } from "./sim.js";
 import { createRenderer } from "./render.js";
 import { createAudio } from "./audio.js";
 import { createHud } from "./hud.js";
-import { goalsFor, recordOf, merge3DRecord, medalFor } from "./goals.js";
+import { goalsFor, recordOf, finish3DResult, medalFor } from "./goals.js";
+import { frameSteps } from "./loop.js";
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
@@ -37,7 +38,7 @@ export async function start(root, args = {}) {
   Object.defineProperty(window, "__racerStats", { get: () => statsObj, configurable: true });
 
   let paused = false, stopped = false, finished = false, active = false, raf = 0, last = performance.now();
-  let finishElapsed = 0, doneCalled = false, finishResult = null, flashT = 0, goClearT = 0, eventTip = null, tipKey = "", countShown = "", lastTipT = 0;
+  let finishElapsed = 0, doneCalled = false, finishResult = null, finishInfo = null, flashT = 0, goClearT = 0, eventTip = null, tipKey = "", countShown = "", lastTipT = 0;
   const keys = { l: false, r: false, brake: false, turbo: false };
   const drag = { id: null, sx: 0, sy: 0, steer: 0, brake: false, active: false };
   const cleanups = [];
@@ -79,26 +80,27 @@ export async function start(root, args = {}) {
       raf = requestAnimationFrame(loop);
     }
   }
-  function finish(place, time) {
+  function finish(place, time, unfinished) {
     if (finished) return;
     finished = true;
     setActive(false);
     audio.sfx("finish");
     const timeR = Math.round(p.time * 10) / 10;
-    const live = { place, time: timeR, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit };
-    const prev = recordOf(records, track);
-    const goals = goalsFor(track, records, live);
-    const newGoals = goals.filter(g => g.done && !(prev.goals && prev.goals[g.id])).map(g => g.id);
-    const result = {
-      track, place, time: timeR, stars: p.stars, totalStars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit,
-      offroadTime: Math.round(p.offroadTime * 10) / 10, topSpeed: Math.round(p.topSpeed / phys.TOP * 280), passes: p.passes,
-      clean: p.conesHit === 0, medal: medalFor(place), goals, newGoals, bestTime: prev.best3d, newBest: prev.best3d == null || timeR < prev.best3d
-    };
-    result.record = merge3DRecord(prev, result);
-    finishResult = result;
+    finishInfo = { place, time: timeR, unfinished: !!unfinished };
     finishElapsed = 0;
-    hud.showFinish(`<b>${ordinal(place)} place${result.medal ? ` · ${result.medal} medal` : ""}</b><span>${timeR.toFixed(1)} seconds · ${p.stars} stars · ${p.turboUses} boosts</span>`);
+    const medal = medalFor(place);
+    hud.showFinish(finishInfo.unfinished
+      ? `<b>Nice try!</b><span>You kept going · ${ordinal(place)} place · ${p.stars} stars</span>`
+      : `<b>${ordinal(place)} place${medal ? ` · ${medal} medal` : ""}</b><span>${timeR.toFixed(1)} seconds · ${p.stars} stars · ${p.turboUses} boosts</span>`);
     hud.setCountdown("", false);
+  }
+  function commitFinish() {
+    const info = finishInfo || { place: p.place, time: Math.round(p.time * 10) / 10, unfinished: !!p.unfinished };
+    const live = { place: info.place, time: info.time, stars: p.stars, turboUses: p.turboUses, conesHit: p.conesHit, unfinished: info.unfinished };
+    finishResult = finish3DResult(track, records, live, {
+      offroadTime: Math.round(p.offroadTime * 10) / 10, topSpeed: Math.round(p.topSpeed / phys.TOP * 280), passes: p.passes
+    });
+    if (done) { try { done(finishResult); } catch (err) { console.error(err); } }
   }
   function handleEvent(ev) {
     if (ev.type === "go") {
@@ -115,7 +117,8 @@ export async function start(root, args = {}) {
     else if (ev.type === "nearmiss") { audio.sfx("nearmiss"); eventTip = { text: "So close! Near miss!", t: 0.9 }; }
     else if (ev.type === "perfect") { audio.sfx("perfect"); flashT = Math.max(flashT, 0.22); eventTip = { text: "Perfect corner! Smooth driving.", t: 1.2 }; }
     else if (ev.type === "recover") { audio.sfx("recover"); eventTip = { text: "Back on track — go go go!", t: 1.1 }; }
-    else if (ev.type === "finish") finish(ev.place, ev.time);
+    else if (ev.type === "lastPush") { audio.sfx("ready"); eventTip = { text: "Last push to the finish!", t: 3.5 }; }
+    else if (ev.type === "finish") finish(ev.place, ev.time, ev.unfinished);
   }
   function coachTip() {
     if (p.wait > 0) return "Get ready! Arrows or drag to steer.";
@@ -130,6 +133,7 @@ export async function start(root, args = {}) {
       if (p.speed > vl * 1.06 && k * 1.0 < Math.max(0, (p.speed * p.speed - vl * vl) / (2 * phys.BRAKE * 0.8)) + 26) { needBrake = true; break; }
     }
     if (needBrake) return "Bend ahead — hold ↓ or BRAKE to slow down!";
+    if (sim.lastPushLeft > 0) return "Last push to the finish!";
     if (p.boost > 0) return "Turbo! Hold your line.";
     if (p.fuel >= PHYS.STARS_PER_TURBO) return "Turbo ready — press Space on a straight!";
     if (p.draft > 0.5) return "Slipstream! Stay close for extra speed.";
@@ -213,7 +217,8 @@ export async function start(root, args = {}) {
   function loop(now) {
     if (stopped || paused) return;
     const raw = Math.max(0, (now - last) / 1000); last = now;
-    const dt = Math.min(0.05, raw);
+    const steps = frameSteps(raw);
+    const dt = steps.reduce((sum, step) => sum + step, 0);
     let events = [];
     if (!finished) {
       const readInput = () => ({
@@ -221,13 +226,16 @@ export async function start(root, args = {}) {
         brake: keys.brake || drag.brake,
         turbo: keys.turbo && p.fuel >= PHYS.STARS_PER_TURBO && p.boost <= 0
       });
-      events = sim.step(dt, readInput);
-      for (const ev of events) { handleEvent(ev); if (finished) break; }
+      for (const step of steps) {
+        if (finished) break;
+        const evs = sim.step(step, readInput);
+        for (const ev of evs) { events.push(ev); handleEvent(ev); if (finished) break; }
+      }
     } else {
       finishElapsed += dt;
       if (!doneCalled && finishElapsed > 1.45) {
         doneCalled = true;
-        if (done) { try { done(finishResult); } catch (err) { console.error(err); } }
+        commitFinish();
       }
     }
     if (stopped) return;

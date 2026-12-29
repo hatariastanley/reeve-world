@@ -43,6 +43,7 @@ const CSS = `
 .r3-finish b{display:block;font:400 1.75rem/1.05 Bungee,sans-serif;color:#c6ff4a;text-shadow:3px 3px 0 #14102b}
 .r3-finish span{font-size:.88rem;color:#fff}
 .r3-pausebtn{position:absolute;right:10px;top:136px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(9,7,26,.78);color:#fff;font-size:.9rem;pointer-events:auto;cursor:pointer;display:grid;place-items:center;padding:0}
+.r3-pausebtn svg{display:block;width:14px;height:14px;fill:currentColor}
 .r3-touch{display:none}
 @media (max-width:620px){
   .r3-tl{gap:3px;left:8px;top:8px}
@@ -71,6 +72,7 @@ const CSS = `
 `;
 
 const ORDINAL = n => ["1st", "2nd", "3rd", "4th", "5th", "6th"][n - 1] || `${n}th`;
+export const PAUSE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="3" width="5" height="18" rx="1.4"/><rect x="14" y="3" width="5" height="18" rx="1.4"/></svg>`;
 
 export function createHud(root, sim, opts = {}) {
   const course = sim.course, S = course.samples;
@@ -88,7 +90,7 @@ export function createHud(root, sim, opts = {}) {
       </div>
       <div class="r3-goal"><b id="r3-goal-label">Goal</b><span id="r3-tip" role="status" aria-live="polite">Get ready!</span></div>
       <div class="r3-tr"><canvas class="r3-map" width="300" height="208" aria-label="Track map"></canvas></div>
-      <button class="r3-pausebtn" type="button" aria-label="Pause race" aria-pressed="false">⏸</button>
+      <button class="r3-pausebtn" type="button" aria-label="Pause race" aria-pressed="false">${PAUSE_ICON}</button>
       <div class="r3-bl">
         <div class="r3-turbo"><div class="r3-tlabel"><span>TURBO</span><span class="r3-tstate">0 / 8</span></div><div class="r3-pips">${pips}</div></div>
       </div>
