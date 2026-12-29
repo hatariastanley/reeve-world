@@ -269,16 +269,15 @@ export function racingPoint(track, s) { return getCourse(track).racingPoint(s); 
 
 function buildItems(course, rand) {
   const L = course.length, items = [], hw = course.width(0) / 2;
-  let id = 0, s = 70 + rand() * 45;
-  while (s < L - 80) {
-    const n = 2 + (rand() < 0.5 ? 1 : 0), base = course.racingOffset(s);
-    for (let k = 0; k < n; k++) {
-      const ss = s + k * 7;
-      if (ss > L - 45) break;
+  let id = 0;
+  const clusters = 8, gap = (L - 120) / clusters;
+  for (let k = 0; k < clusters; k++) {
+    const cs = 64 + k * gap + (rand() - 0.5) * 26, n = k % 4 === 1 ? 3 : 2, base = course.racingOffset(cs);
+    for (let j = 0; j < n; j++) {
+      const ss = Math.min(L - 40, cs + j * 7);
       const off = clamp(course.racingOffset(ss) * 0.85 + base * 0.15 + (rand() - 0.5) * 0.5, -(hw - 2.6), hw - 2.6);
       items.push({ id: id++, kind: "star", s: ss, offset: off, collectedLap: -1, gone: false });
     }
-    s += n * 7 + 140 + rand() * 64;
   }
   let cs = 105 + rand() * 55;
   while (cs < L - 70) {
