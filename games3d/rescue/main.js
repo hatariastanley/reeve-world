@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.min.js";
-import { createSim, cellCenter, nearestOpenCell, islandInfo, recordResult3D, advanceCourseIndex } from "./sim.js";
+import { createSim, cellCenter, nearestOpenCell, islandInfo, recordResult3D, advanceCourseIndex, compassTarget } from "./sim.js";
+import { c3dMeta, planSummary } from "./copy.js";
 import { createWorld } from "./world.js";
 import { createAudio } from "./audio.js";
 
@@ -256,7 +257,7 @@ export async function start(root, args = {}) {
           <div class="c3d-plan-btns">
             <button type="button" class="c3d-btn primary" data-act="sail">Set sail ⛵</button>
             <button type="button" class="c3d-btn" data-act="undo">↶ Undo</button>
-            <button type="button" class="c3d-btn" data-act="hint">✦ Hint +3</button>
+            <button type="button" class="c3d-btn" data-act="hint">✦ Hint</button>
             <button type="button" class="c3d-btn" data-act="reset">↻ Restart</button>
           </div>
           <div class="c3d-legend">
@@ -268,7 +269,7 @@ export async function start(root, args = {}) {
               <li><i class="k home"></i>Harbour <b>return here</b></li>
             </ul>
           </div>
-          <p class="c3d-tip">Click a square next to the boat, or use arrows. <b>U</b> undoes. <b>H</b> adds 3 legs. <b>Enter</b> sets sail. <b>Space</b> sounds the horn at sea.</p>
+          <p class="c3d-tip">Click a square next to the boat, or use arrows. <b>U</b> undoes. <b>H</b> adds 3 squares. <b>Enter</b> sets sail. <b>Space</b> sounds the horn at sea.</p>
         </div>
       </div>
     </div>
@@ -318,7 +319,7 @@ export async function start(root, args = {}) {
     return () => {};
   }
 
-  let level = 0, bay = R.chart(0), meta = metaList[0], themeName = meta.theme;
+  let level = 0, bay = R.chart(0), meta = c3dMeta(0, metaList[0]), themeName = meta.theme;
   let sim = createSim(0);
   let phase = "plan", chartOpen = true, plan = [bay.home], planDirty = false, course = [], courseIdx = 0, hintCells = [], hintUntil = 0, homecomingPlayed = false;
   let hoverCell = -1, winShown = false, ready = false, stopped = false, paused = false, hidden = !!document.hidden, dialogOpen = false;
@@ -365,7 +366,7 @@ export async function start(root, args = {}) {
   function resetMission(i) {
     level = clamp(i, 0, 3);
     bay = R.chart(level);
-    meta = metaList[level];
+    meta = c3dMeta(level, metaList[level]);
     themeName = meta.theme;
     sim = createSim(level);
     sim._steer = 0; sim._accel = 0;
@@ -414,8 +415,8 @@ export async function start(root, args = {}) {
     planUI.title.textContent = bay.name;
     planUI.brief.textContent = meta.brief;
     planUI.cond.innerHTML = meta.conditions.map(c => `<span>${c}</span>`).join("");
-    const cost = planCost(), tank = tankLeft(), left = tank - cost;
-    planUI.sum.innerHTML = `Tank <b>${tank}</b> − this course <b>${cost}</b> = <b class="${left < 0 ? "short" : "ok"}">${left >= 0 ? `${left} left` : `${-left} short`}</b>`;
+    const cost = planCost(), tank = tankLeft(), left = tank - cost, ps = planSummary(tank, cost, left);
+    planUI.sum.innerHTML = `Tank <b>${ps.tank}</b> - course <b>${ps.cost}</b> = <b class="${ps.ok ? "ok" : "short"}">${ps.tail}</b>`;
     const pend = planPending().length;
     const end = plan[plan.length - 1];
     let status = "";
@@ -424,7 +425,7 @@ export async function start(root, args = {}) {
     else if (pend > 0) status = `Swimmers still to collect: ${pend}.`;
     else if (end !== bay.home) status = "Everyone is on the course — now return to the harbour.";
     else status = "Course ready! Press Enter or Set sail.";
-    if (left < 0) status = `This course needs ${-left} more fuel than the tank. Try a calmer way.`;
+    if (left < 0) status = `This course uses ${-left} more fuel than the tank. Try a shorter way.`;
     planUI.status.textContent = status;
     planUI.undo.disabled = plan.length <= 1;
     planUI.hint.disabled = planComplete();
@@ -629,19 +630,7 @@ export async function start(root, args = {}) {
     courseIdx = advanceCourseIndex(course, courseIdx, sim.x, sim.z);
   }
   function nextTarget() {
-    if (course.length) {
-      const idx = Math.min(courseIdx, course.length - 1);
-      const p = cellCenter(course[idx]);
-      return { x: p.x, z: p.z, label: idx === course.length - 1 && course[idx] === bay.home ? "Home" : `Buoy ${idx + 1}` };
-    }
-    if (sim.pending.length) {
-      let best = sim.pending[0], bd = Infinity;
-      for (const c of sim.pending) { const p = cellCenter(c), d = Math.hypot(p.x - sim.x, p.z - sim.z); if (d < bd) { bd = d; best = c; } }
-      const p = cellCenter(best);
-      return { x: p.x, z: p.z, label: "Swimmer" };
-    }
-    const p = cellCenter(bay.home);
-    return { x: p.x, z: p.z, label: "Home" };
+    return compassTarget(bay, course, courseIdx, sim.x, sim.z, sim.heading, sim.pending);
   }
   let lastHud = {};
   function updateHud(force) {
@@ -683,7 +672,7 @@ export async function start(root, args = {}) {
     else if (sim.pending.length === 0) msg = "Everyone aboard! Head for the harbour.";
     else if (sim.fuel < sim.tank * 0.2) msg = "Fuel is getting low — plan a calm way home.";
     else {
-      const tc = course.length ? course[Math.min(courseIdx, course.length - 1)] : nearestOpenCell(bay, tgt.x, tgt.z);
+      const tc = nearestOpenCell(bay, tgt.x, tgt.z);
       const roughAhead = bay.map[tc] === "~" || bay.map[nearestOpenCell(bay, sim.x, sim.z)] === "~";
       msg = roughAhead ? "Rough water — 3 fuel a square!" : "Follow the lit buoys or steer freely.";
     }

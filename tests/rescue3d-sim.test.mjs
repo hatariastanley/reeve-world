@@ -228,3 +228,113 @@ test("driver registry exposes the four named drivers and rejects unknown names",
   }
   assert.throws(() => createDriver("nope"), /unknown driver/);
 });
+
+test("island hull collision keeps the boat clear of the visible island edge", () => {
+  const s = createSim(0);
+  const island = 13, ic = cellCenter(island);
+  const edge = islandRadius(0, island) * 1.18 + SIM_CONST.BOAT_RADIUS;
+  s.x = -75; s.z = 25; s.heading = 0; s.vx = 0; s.vz = -10;
+  let minD = Infinity;
+  for (let i = 0; i < 240; i++) {
+    s.step(1 / 60, { throttle: 1 });
+    minD = Math.min(minD, Math.hypot(s.x - ic.x, s.z - ic.z));
+  }
+  assert.ok(s.collisions >= 1);
+  assert.ok(minD >= edge - 0.05, `boat entered island mesh edge: ${minD.toFixed(2)} < ${edge.toFixed(2)}`);
+});
+
+test("harbour lighthouse, boathouse and pier push the boat back softly", () => {
+  const lighthouse = { x: -136.9, z: 107.6, r: 7.4 };
+  const s = createSim(0);
+  s.x = -120; s.z = 107.6; s.heading = -Math.PI / 2; s.vx = -10; s.vz = 0;
+  let minD = Infinity;
+  for (let i = 0; i < 180; i++) {
+    s.step(1 / 60, { throttle: 1 });
+    minD = Math.min(minD, Math.hypot(s.x - lighthouse.x, s.z - lighthouse.z));
+  }
+  assert.ok(minD >= lighthouse.r + SIM_CONST.BOAT_RADIUS - 0.05, `boat entered lighthouse: ${minD.toFixed(2)}`);
+  assert.ok(s.collisions >= 1);
+
+  const boathouse = { x: -108, z: 108, r: 7.4 };
+  const b = createSim(0);
+  b.x = -125; b.z = 108; b.heading = Math.PI / 2; b.vx = 10; b.vz = 0;
+  let minB = Infinity;
+  for (let i = 0; i < 180; i++) {
+    b.step(1 / 60, { throttle: 1 });
+    minB = Math.min(minB, Math.hypot(b.x - boathouse.x, b.z - boathouse.z));
+  }
+  assert.ok(minB >= boathouse.r + SIM_CONST.BOAT_RADIUS - 0.05, `boat entered boathouse: ${minB.toFixed(2)}`);
+  assert.ok(b.collisions >= 1);
+
+  const pier = { x0: -105, x1: -101.4, z0: 101.5, z1: 116.5 };
+  const p = createSim(0);
+  p.x = -92; p.z = 109; p.heading = -Math.PI / 2; p.vx = -10; p.vz = 0;
+  let minGap = Infinity;
+  for (let i = 0; i < 180; i++) {
+    p.step(1 / 60, { throttle: 1 });
+    const dx = Math.max(pier.x0 - p.x, 0, p.x - pier.x1);
+    const dz = Math.max(pier.z0 - p.z, 0, p.z - pier.z1);
+    minGap = Math.min(minGap, Math.hypot(dx, dz));
+  }
+  assert.ok(minGap >= SIM_CONST.BOAT_RADIUS - 0.05, `boat passed through pier: gap ${minGap.toFixed(2)}`);
+  assert.ok(p.events.some(e => e.type === "bump"));
+});
+
+test("optimal routes never bump harbour footprints", () => {
+  for (let level = 0; level < 4; level++) {
+    const r = runDriver(level, "followOptimal");
+    assert.equal(r.finished, true);
+    assert.equal(r.collisions, 0, `level ${level} bumped scenery ${r.collisions} times`);
+  }
+});
+
+test("compass skips passed buoys and points to the next reachable one", () => {
+  const course = [24, 18, 19, 20];
+  const p19 = cellCenter(19), p20 = cellCenter(20);
+  const dx = p20.x - p19.x, dz = p20.z - p19.z, d = Math.hypot(dx, dz);
+  const heading = Math.atan2(dx / d, -dz / d);
+  const t = sim.compassTarget(RESCUE.chart(0), course, 0, p19.x, p19.z, heading, []);
+  assert.equal(t.label, "Buoy 4");
+  assert.equal(t.x, p20.x);
+  assert.equal(t.z, p20.z);
+  const stale = sim.compassTarget(RESCUE.chart(0), [33, 34, 28, 29, 23, 17, 11, 5, 4, 3, 2, 1, 0, 6, 12, 18, 24, 25, 26, 32], 2, 125, -125, -Math.PI / 2, [0, 25]);
+  assert.equal(stale.label, "Buoy 9");
+  assert.equal(stale.x, cellCenter(4).x);
+  assert.equal(stale.z, cellCenter(4).z);
+  const home = cellCenter(30);
+  const done = sim.compassTarget(RESCUE.chart(0), [24, 18, 19, 20, 30], 0, p19.x, p19.z, heading, []);
+  assert.equal(done.label, "Home");
+  assert.equal(done.x, home.x);
+  assert.equal(done.z, home.z);
+});
+
+test("compass offers the nearest remaining swimmer when off course and drops a pending home buoy", () => {
+  const bay = RESCUE.chart(0);
+  const boat = { x: -125, z: 175 };
+  const t = sim.compassTarget(bay, [24], 0, boat.x, boat.z, Math.PI, [10]);
+  const p10 = cellCenter(10);
+  assert.equal(t.label, "Swimmer");
+  assert.equal(t.x, p10.x);
+  assert.equal(t.z, p10.z);
+  const t2 = sim.compassTarget(bay, [bay.home], 0, boat.x, boat.z, Math.PI / 2, [10]);
+  assert.equal(t2.label, "Swimmer");
+  const t3 = sim.compassTarget(bay, [], 0, boat.x, boat.z, Math.PI, []);
+  const home = cellCenter(bay.home);
+  assert.equal(t3.label, "Home");
+  assert.equal(t3.x, home.x);
+  assert.equal(t3.z, home.z);
+});
+
+test("compass chooses the nearer of the next buoy and nearest swimmer", () => {
+  const bay = RESCUE.chart(0);
+  const p24 = cellCenter(24), p10 = cellCenter(10);
+  const boat = { x: p24.x, z: p24.z + 20 };
+  const heading = 0;
+  const t = sim.compassTarget(bay, [24], 0, boat.x, boat.z, heading, [10]);
+  assert.equal(t.label, "Buoy 1");
+  assert.equal(t.x, p24.x);
+  assert.equal(t.z, p24.z);
+  const near = { x: p10.x, z: p10.z + 30 };
+  const t2 = sim.compassTarget(bay, [24], 0, near.x, near.z, heading, [10]);
+  assert.equal(t2.label, "Swimmer");
+});

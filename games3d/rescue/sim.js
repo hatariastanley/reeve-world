@@ -1,5 +1,8 @@
+import { harbourLayout, harbourFootprints } from "./harbour.js";
+
 const CELL = 50;
 const BOAT_RADIUS = 3.2;
+export const ISLAND_COLLISION_SCALE = 1.18;
 const PICKUP_RADIUS = 10;
 const PICKUP_SPEED = 5;
 const HOME_RADIUS = 12;
@@ -91,7 +94,68 @@ export function advanceCourseIndex(course, idx, x, z, radius = 14) {
   }
   return i;
 }
-
+export function compassTarget(bay, course, courseIdx, x, z, heading, pending = []) {
+  const home = cellCenter(bay.home);
+  const homeT = { x: home.x, z: home.z, label: "Home", d: Math.hypot(home.x - x, home.z - z) };
+  if (!pending || !pending.length) {
+    if (!course || !course.length || course[course.length - 1] === bay.home) return homeT;
+  }
+  const fx = Math.sin(heading), fz = -Math.cos(heading);
+  let nextBuoy = null;
+  if (course && course.length) {
+    let i = clamp(courseIdx, 0, course.length - 1);
+    while (i < course.length - 1) {
+      const p = cellCenter(course[i]);
+      if (Math.hypot(p.x - x, p.z - z) <= 14) { i++; continue; }
+      const q = cellCenter(course[i + 1]);
+      const sx = q.x - p.x, sz = q.z - p.z, l2 = sx * sx + sz * sz;
+      if (l2 > 1e-6) {
+        const t = ((x - p.x) * sx + (z - p.z) * sz) / l2;
+        if (t >= 1) { i++; continue; }
+      }
+      break;
+    }
+    let limit = course.length - 1;
+    if (pending && pending.length) {
+      for (let j = i; j < course.length; j++) {
+        if (pending.includes(course[j]) && course[j] !== bay.home) { limit = j - 1; break; }
+      }
+    }
+    let bestJ = -1, bestD = Infinity;
+    for (let j = i; j <= limit; j++) {
+      const isHome = j === course.length - 1 && course[j] === bay.home;
+      if (isHome && pending && pending.length) continue;
+      const p = cellCenter(course[j]);
+      const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+      if (d <= 14) continue;
+      if (dx * fx + dz * fz < -4) continue;
+      if (d < bestD) { bestD = d; bestJ = j; }
+    }
+    if (bestJ >= 0) {
+      const p = cellCenter(course[bestJ]);
+      const isHome = bestJ === course.length - 1 && course[bestJ] === bay.home;
+      nextBuoy = { x: p.x, z: p.z, label: isHome ? "Home" : `Buoy ${bestJ + 1}`, isHome, d: bestD };
+    }
+  }
+  let swimmer = null;
+  if (pending && pending.length) {
+    let best = pending[0], bd = Infinity;
+    for (const c of pending) {
+      const p = cellCenter(c), d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    const p = cellCenter(best);
+    swimmer = { x: p.x, z: p.z, label: "Swimmer", d: bd };
+  }
+  const cands = [];
+  if (nextBuoy) cands.push(nextBuoy);
+  if (swimmer) cands.push(swimmer);
+  if (!pending || !pending.length) cands.push(homeT);
+  if (!cands.length) return { x: homeT.x, z: homeT.z, label: homeT.label };
+  cands.sort((a, b) => a.d - b.d);
+  const b = cands[0];
+  return { x: b.x, z: b.z, label: b.label };
+}
 export function waveHeight(x, z, t, ampScale = 1, rough = 0) {
   const a = ampScale * (1 + rough * 0.9);
   let y = 0;
@@ -199,14 +263,8 @@ function substep(s, h, steer, throttle) {
   s.x += s.vx * h;
   s.z += s.vz * h;
 
-  for (let c = 0; c < 36; c++) {
-    if (s.bay.map[c] !== "#") continue;
-    const p = cellCenter(c), r = islandRadius(s.level, c) + BOAT_RADIUS;
-    let dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz);
-    if (d >= r) continue;
-    if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
-    const nx = dx / d, nz = dz / d;
-    s.x = p.x + nx * r; s.z = p.z + nz * r;
+  const softBump = (nx, nz, x, z) => {
+    s.x = x; s.z = z;
     const vn = s.vx * nx + s.vz * nz;
     if (vn < 0) {
       s.vx -= vn * nx * 1.04; s.vz -= vn * nz * 1.04;
@@ -216,6 +274,42 @@ function substep(s, h, steer, throttle) {
         s.collisions++;
         s.events.push({ type: "bump", impact, x: s.x, z: s.z });
       }
+    }
+  };
+  for (let c = 0; c < 36; c++) {
+    if (s.bay.map[c] !== "#") continue;
+    const p = cellCenter(c), r = islandRadius(s.level, c) * ISLAND_COLLISION_SCALE + BOAT_RADIUS;
+    let dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz);
+    if (d >= r) continue;
+    if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
+    const nx = dx / d, nz = dz / d;
+    softBump(nx, nz, p.x + nx * r, p.z + nz * r);
+  }
+  for (const f of harbourFootprints(harbourLayout(s.bay.home))) {
+    if (f.kind === "circle") {
+      const r = f.r + BOAT_RADIUS;
+      let dx = s.x - f.x, dz = s.z - f.z, d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
+      const nx = dx / d, nz = dz / d;
+      softBump(nx, nz, f.x + nx * r, f.z + nz * r);
+    } else {
+      const cx = clamp(s.x, f.x0, f.x1), cz = clamp(s.z, f.z0, f.z1);
+      let dx = s.x - cx, dz = s.z - cz, d = Math.hypot(dx, dz);
+      if (d >= BOAT_RADIUS) continue;
+      let nx, nz, tx, tz;
+      if (d < 1e-6) {
+        const dl = s.x - f.x0, dr = f.x1 - s.x, dn = s.z - f.z0, ds = f.z1 - s.z;
+        const m = Math.min(dl, dr, dn, ds);
+        if (m === dl) { nx = -1; nz = 0; tx = f.x0 - BOAT_RADIUS; tz = s.z; }
+        else if (m === dr) { nx = 1; nz = 0; tx = f.x1 + BOAT_RADIUS; tz = s.z; }
+        else if (m === dn) { nx = 0; nz = -1; tx = s.x; tz = f.z0 - BOAT_RADIUS; }
+        else { nx = 0; nz = 1; tx = s.x; tz = f.z1 + BOAT_RADIUS; }
+      } else {
+        nx = dx / d; nz = dz / d;
+        tx = cx + nx * BOAT_RADIUS; tz = cz + nz * BOAT_RADIUS;
+      }
+      softBump(nx, nz, tx, tz);
     }
   }
   const lim = 3 * CELL - 2.5;
@@ -325,7 +419,7 @@ function makePilot(mode, opts = {}) {
       let avoid = 0;
       for (let c = 0; c < 36; c++) {
         if (sim.bay.map[c] !== "#") continue;
-        const p = cellCenter(c), r = islandRadius(sim.level, c) + BOAT_RADIUS + 9;
+        const p = cellCenter(c), r = islandRadius(sim.level, c) * ISLAND_COLLISION_SCALE + BOAT_RADIUS + 9;
         const dx = p.x - sim.x, dz = p.z - sim.z, d = Math.hypot(dx, dz);
         if (d > r + 16) continue;
         const rel = wrap(Math.atan2(dx, -dz) - desired);
@@ -383,4 +477,4 @@ export function runDriver(level, name, opts = {}) {
   }
   return sim;
 }
-export const SIM_CONST = { CELL, BOAT_RADIUS, PICKUP_RADIUS, PICKUP_SPEED, HOME_RADIUS, MAX_SPEED, STEER_ALLOWANCE, AMP_SCALE, WAVES };
+export const SIM_CONST = { CELL, BOAT_RADIUS, PICKUP_RADIUS, PICKUP_SPEED, HOME_RADIUS, MAX_SPEED, STEER_ALLOWANCE, AMP_SCALE, WAVES, ISLAND_COLLISION_SCALE };

@@ -1,11 +1,14 @@
 const CELL = 50;
 const HALF = CELL / 2;
 
+const LIMIT = 3 * CELL - 2.5;
+
 export function harbourLayout(homeCell) {
   const hx = (homeCell % 6 - 2.5) * CELL, hz = (Math.floor(homeCell / 6) - 2.5) * CELL;
+  const lighthouseX = Math.max(hx - 17.4, -LIMIT + 10.6);
   return {
     home: { x: hx, z: hz },
-    lighthouse: { x: hx - 16.5, z: hz - 16.5, r: 8.2, foamR: 8.3 },
+    lighthouse: { x: lighthouseX, z: hz - 17.4, r: 7.4, foamR: 7.8 },
     boathouse: { x: hx + 17, z: hz - 17, r: 7.4, foamR: 7.8 },
     pier: { x: hx + 21.8, z0: hz - 8.5, z1: hz - 23.5, halfW: 1.8, r: 4.2 }
   };

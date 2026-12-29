@@ -1,5 +1,5 @@
 import * as THREE from "../vendor/three.min.js";
-import { cellCenter, islandInfo, islandRadius, waveHeight, waveSlope, roughAt, SIM_CONST } from "./sim.js";
+import { cellCenter, islandInfo, islandRadius, waveHeight, waveSlope, roughAt, SIM_CONST, ISLAND_COLLISION_SCALE } from "./sim.js";
 import { harbourLayout } from "./harbour.js";
 
 const { CELL, WAVES } = SIM_CONST;
@@ -722,6 +722,14 @@ void main() {
   #include <colorspace_fragment>
 }
 `;
+
+export function releaseRenderer(renderer) {
+  try { renderer.dispose(); } catch {}
+  try {
+    const gl = renderer.getContext && renderer.getContext();
+    if (!gl || !gl.isContextLost || !gl.isContextLost()) renderer.forceContextLoss();
+  } catch {}
+}
 
 export function createWorld({ canvas, reduceMotion, onContextLost }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
@@ -2875,7 +2883,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     let tz = boatState.z + rz * pod.side * 13.5 + fz * 3.5;
     for (let c = 0; c < 36; c++) {
       if (bay.map[c] !== "#") continue;
-      const p = cellCenter(c), r = islandRadius(level, c) + 9;
+      const p = cellCenter(c), r = islandRadius(level, c) * ISLAND_COLLISION_SCALE + 9;
       const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       if (d < r && d > 0.01) { tx = p.x + dx / d * r; tz = p.z + dz / d * r; }
     }
@@ -3057,7 +3065,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
   function resolveCam(pos, t) {
     for (let c = 0; c < 36; c++) {
       if (bay.map[c] !== "#") continue;
-      const p = cellCenter(c), r = islandRadius(level, c) + 4.6;
+      const p = cellCenter(c), r = islandRadius(level, c) * ISLAND_COLLISION_SCALE + 4.6;
       const dx = pos.x - p.x, dz = pos.z - p.z, d = Math.hypot(dx, dz);
       if (d < r) {
         const k = (r - d) / Math.max(1, d);
@@ -3232,8 +3240,7 @@ export function createWorld({ canvas, reduceMotion, onContextLost }) {
     try { pmrem.dispose(); } catch {}
     disposables.forEach(o => { try { o.dispose && o.dispose(); } catch {} });
     disposables.length = 0;
-    try { renderer.dispose(); } catch {}
-    try { renderer.forceContextLoss(); } catch {}
+    releaseRenderer(renderer);
   }
 
   return {
